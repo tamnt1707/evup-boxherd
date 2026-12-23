@@ -156,8 +156,11 @@ export class Findable {
   }
 
   private saveName(): void {
+    // Nothing typed, nothing to save: an empty name asks for the computer's.
+    const name = this.name;
+    if (name === undefined) return;
     void this.rename.run(async () => {
-      await put('/api/settings', { name: this.name ?? '' });
+      await put('/api/settings', { name });
       this.name = undefined;
       await this.app.reload();
     });

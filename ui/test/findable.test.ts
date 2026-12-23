@@ -106,3 +106,50 @@ describe('the switch', () => {
     expect(text()).toContain(en['ui.find.too_many']);
   });
 });
+
+describe('saving the name others see', () => {
+  it('keeps it when Save is pressed again, and an emptied box asks for the default', async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal('fetch', (_: string, init: { method: string; body?: string }) => {
+      if (init.method === 'PUT') sent.push(JSON.parse(init.body ?? '{}'));
+      return Promise.resolve({ ok: true, status: 200, json: () => ({}) });
+    });
+    const state = { is_host: true, name: 'studio' };
+    const root = h('div', {});
+    const app = {
+      state,
+      render: () => morph(root, [h('div', {}, findable.group())]),
+      reload: () => {
+        app.render();
+        return Promise.resolve();
+      },
+      fail: () => undefined,
+    } as unknown as App;
+    const findable: Findable = new Findable(app);
+    app.render();
+    const box = () => {
+      const found = root.querySelector('input');
+      if (!found) throw new Error('no name box');
+      return found;
+    };
+    const save = async () => {
+      root.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+      await new Promise((done) => setTimeout(done));
+    };
+    const type = (value: string) => {
+      box().value = value;
+      box().dispatchEvent(new Event('input'));
+    };
+
+    type('office');
+    state.name = 'office'; // what the server answers with from now on
+    await save();
+    await save();
+    expect(sent).toEqual([{ name: 'office' }]);
+    expect(box().value).toBe('office');
+
+    type('');
+    await save();
+    expect(sent).toEqual([{ name: 'office' }, { name: '' }]);
+  });
+});
