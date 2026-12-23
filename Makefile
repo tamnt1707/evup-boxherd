@@ -1,6 +1,11 @@
 VERSION ?= 0.1.0
 LDFLAGS := -s -w -X boxherd/internal/core.Version=$(VERSION)
 BUILD   := CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)'
+APP        := bin/Boxherd.app
+# The oldest macOS the app runs on; Info.plist says the same.
+MACOS_MIN  := 13.0
+APP_ENV    := CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) \
+	CGO_CFLAGS=-mmacosx-version-min=$(MACOS_MIN) CGO_LDFLAGS=-mmacosx-version-min=$(MACOS_MIN)
 TARGETS := darwin/arm64 darwin/amd64 linux/arm64 linux/amd64
 GO_IMAGE   ?= golang:1.27
 LINT_IMAGE ?= golangci/golangci-lint:v2.16.0
@@ -8,7 +13,7 @@ LINT_IMAGE ?= golangci/golangci-lint:v2.16.0
 IN_DOCKER := docker run --rm -v '$(CURDIR)':/src:ro -w /src \
 	-v boxherd-gomod:/go/pkg/mod -v boxherd-gocache:/root/.cache
 
-.PHONY: all fmt fmt-check lint test ui ui-check build dist check e2e test-docker lint-docker install clean
+.PHONY: all fmt fmt-check lint test ui ui-check build dist check e2e test-docker lint-docker install app app-install app-check clean
 
 all: build
 
@@ -58,6 +63,25 @@ lint-docker:
 
 install: build
 	scripts/install.sh bin/boxherd
+
+# The Mac app is a module of its own (app/), so none of the targets above
+# needs Wails or cgo.
+app: ui
+	rm -rf $(APP)
+	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
+	cd app && $(APP_ENV) go build -trimpath -tags production -ldflags '$(LDFLAGS)' \
+		-o ../$(APP)/Contents/MacOS/Boxherd .
+	sed 's/__VERSION__/$(VERSION)/g' app/Info.plist > $(APP)/Contents/Info.plist
+	cp app/icon.icns $(APP)/Contents/Resources/icon.icns
+	codesign --sign - --force $(APP)
+
+app-install: app
+	mkdir -p "$(HOME)/Applications"
+	rm -rf "$(HOME)/Applications/Boxherd.app"
+	ditto $(APP) "$(HOME)/Applications/Boxherd.app"
+
+app-check:
+	cd app && $(APP_ENV) go test ./... && $(APP_ENV) go vet ./...
 
 clean:
 	rm -rf bin dist

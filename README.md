@@ -73,6 +73,23 @@ boxherd reply fix "now update the changelog"
 Every operating system is also a tag (`@linux`, `@darwin`). A tag starts one job
 per machine, named `<name>-<alias>`.
 
+## Mac app
+
+The web UI in a window of its own, with an icon in the Dock. It needs macOS 13
+or later and the Xcode command line tools to build.
+
+```sh
+make app          # bin/Boxherd.app
+make app-install  # copy it to ~/Applications
+```
+
+- The app uses your real `~/.boxherd`, the same as the `boxherd` command.
+- Closing the window quits the app. Jobs on your machines keep running.
+- Run with arguments, the binary inside is the `boxherd` command. Pairing this
+  Mac as a client records the path of that binary, so do not move the app
+  afterwards.
+- The app is signed ad hoc, not notarized: it is meant to be built where it runs.
+
 ## For agents and scripts
 
 - `--json` on every command that returns data. Keys, states and error codes are
@@ -138,6 +155,7 @@ missing in one language.
 
 ```sh
 make check        # format check, lint, Go and UI tests, build
+make app-check    # tests and vet of the Mac app (app/)
 make e2e          # two Docker containers: real sshd, real network, fake Claude
 make test-docker  # go test -race on Linux
 make lint-docker  # golangci-lint on Linux
