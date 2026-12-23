@@ -15,6 +15,7 @@
   "ui.nav.label": "Main",
   "ui.nav.machines": "Machines",
   "ui.nav.jobs": "Jobs",
+  "ui.nav.findable": "New machines can find this one",
   "ui.nav.connect": "Connect",
   "ui.nav.settings": "Settings",
   "ui.nav.host_mac": "This Mac is the host",

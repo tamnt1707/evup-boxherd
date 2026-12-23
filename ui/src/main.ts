@@ -120,7 +120,13 @@ function navigation(): HTMLElement {
         );
       }),
     ),
-    (roles.is_host || roles.is_client) && h('p', { class: 'host' }, thisMachine(roles)),
+    (roles.is_host || roles.is_client) &&
+      h(
+        'p',
+        { class: 'host' },
+        thisMachine(roles),
+        findable.state.on && h('span', { class: 'findable' }, t('ui.nav.findable')),
+      ),
   );
 }
 

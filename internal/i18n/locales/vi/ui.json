@@ -15,6 +15,7 @@
   "ui.nav.label": "Chính",
   "ui.nav.machines": "Máy",
   "ui.nav.jobs": "Công việc",
+  "ui.nav.findable": "Đang cho máy mới tìm thấy",
   "ui.nav.connect": "Kết nối",
   "ui.nav.settings": "Cài đặt",
   "ui.nav.host_mac": "Máy Mac này là máy chủ",

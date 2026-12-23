@@ -13,15 +13,13 @@ export class AddMachine {
   private error: ApiError | undefined;
   private copied = false;
   private tick: number | undefined;
-  /** This dialog switched "let new machines find this one" on. */
-  private switchedOn = false;
 
   constructor(private readonly app: App) {}
 
   async start(): Promise<void> {
     this.open = true;
     this.invite = this.error = undefined;
-    this.copied = this.switchedOn = false;
+    this.copied = false;
     this.app.render();
     try {
       this.invite = await post<Invite>('/api/invite');
@@ -44,9 +42,9 @@ export class AddMachine {
     this.open = false;
     if (this.invite?.active) void del('/api/invite').catch(() => undefined);
     this.invite = undefined;
-    // What the dialog switched on, it switches off; a switch set in Settings stays.
-    if (this.switchedOn) this.app.findable.set(false);
-    this.switchedOn = false;
+    // "Let new machines find this one" stays as it is: the person may close this
+    // and then go to the other machine. It goes off by itself, and the sidebar
+    // says while it is on.
     this.app.render();
   };
 
@@ -60,14 +58,9 @@ export class AddMachine {
       h(
         'div',
         { class: 'row', 'data-key': 'find' },
-        button(
-          t(on ? 'ui.find.stop' : 'ui.find.start'),
-          () => {
-            this.switchedOn = !on;
-            findable.set(!on);
-          },
-          { disabled: findable.action.busy },
-        ),
+        button(t(on ? 'ui.find.stop' : 'ui.find.start'), () => findable.set(!on), {
+          disabled: findable.action.busy,
+        }),
       ),
     ];
   }

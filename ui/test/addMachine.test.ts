@@ -39,3 +39,32 @@ describe('the dialog after a machine has joined', () => {
     expect(root.querySelector('dialog')).toBeNull();
   });
 });
+
+describe('closing the dialog', () => {
+  it('leaves the switch for new machines as it is', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify({ active: false }))));
+    const set = vi.fn();
+    const findable = {
+      state: { on: false },
+      action: {},
+      instructions: () => [],
+      set,
+    };
+    const root = h('div', {});
+    document.body.replaceChildren(root);
+    const app = {
+      findable,
+      render: () => morph(root, [h('div', {}, add.render())]),
+      fail: () => undefined,
+    } as unknown as App;
+    const add = new AddMachine(app);
+    await add.start();
+    const press = (text: string) =>
+      [...root.querySelectorAll('button')].find((b) => b.textContent === text)?.click();
+
+    press(en['ui.find.start']);
+    add.close();
+
+    expect(set.mock.calls).toEqual([[true]]);
+  });
+});
