@@ -49,6 +49,23 @@ const (
 	downloadTimeout = 15 * time.Minute
 )
 
+// Why a version cannot be compared with releases.
+const (
+	Development = "development" // built without a version
+	Unknown     = "unknown"
+)
+
+// Build says why v cannot be compared, or "" when it can.
+func Build(v string) string {
+	switch _, ok := parse(v); {
+	case ok:
+		return ""
+	case strings.HasSuffix(v, "-dev"):
+		return Development
+	}
+	return Unknown
+}
+
 // Client checks for and installs releases. No field comes from a request.
 type Client struct {
 	API, Web     string // where the release is asked for and downloaded from
@@ -56,6 +73,8 @@ type Client struct {
 	GOOS, GOARCH string
 	MaxAsset     int64
 	Exe          func() (string, error)
+	// ReadOnly reports whether a file is on a volume that cannot be written to.
+	ReadOnly func(path string) bool
 	// Run runs a tool of the system, or the downloaded program, and returns
 	// what it printed.
 	Run func(ctx context.Context, name string, args ...string) ([]byte, error)
@@ -68,7 +87,7 @@ func New() *Client {
 	return &Client{
 		API: apiBase, Web: webBase, Current: core.Version,
 		GOOS: runtime.GOOS, GOARCH: runtime.GOARCH, MaxAsset: maxAsset,
-		Exe: os.Executable, Run: run, Service: client.RestartService,
+		Exe: os.Executable, ReadOnly: ReadOnly, Run: run, Service: client.RestartService,
 	}
 }
 

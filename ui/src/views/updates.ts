@@ -69,6 +69,8 @@ export class Updates {
   }
 
   private status(state: UpdateState): Child {
+    if (state.build === 'development') return t('ui.settings.update_development');
+    if (state.build) return t('ui.settings.update_uncomparable', { version: state.current });
     if (state.available) return t('ui.settings.update_available', { version: state.available });
     if (this.checking || !state.checked) return t('ui.settings.update_checking');
     return t(state.check_error ? 'ui.settings.update_unknown' : 'ui.settings.update_current');

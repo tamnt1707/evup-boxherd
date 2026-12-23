@@ -30,12 +30,15 @@ type updates struct {
 	stage     string      // "" when nothing is being installed
 	err       *core.Error // of the last install
 	installed string      // the version an install put in place
+	manual    bool        // the app is left for the person to restart
 	wg        sync.WaitGroup
 }
 
 // updateView is what the UI shows.
 type updateView struct {
-	Current   string `json:"current"`
+	Current string `json:"current"`
+	// Build is why Current cannot be compared with releases; then none is asked for.
+	Build     string `json:"build,omitempty"`
 	Auto      bool   `json:"auto"`
 	Checked   bool   `json:"checked"`
 	Available string `json:"available,omitempty"` // a newer version
@@ -58,13 +61,13 @@ func (s *server) updateView() updateView {
 	s.updates.mu.Lock()
 	defer s.updates.mu.Unlock()
 	v := updateView{
-		Current: u.Current, Auto: !core.LoadConfig().NoUpdateCheck, Checked: !s.updates.checked.IsZero(),
+		Current: u.Current, Build: update.Build(u.Current), Auto: !core.LoadConfig().NoUpdateCheck, Checked: !s.updates.checked.IsZero(),
 		CheckError: redactedOrNil(s.updates.failed), Error: redactedOrNil(s.updates.err),
 		Stage: s.updates.stage, Installed: s.updates.installed, Restart: "ui",
 	}
 	if target.Kind == update.App {
 		v.Restart = "app"
-		if s.relaunch != nil {
+		if s.relaunch != nil && !s.updates.manual {
 			v.Restart = "relaunch"
 		}
 	}
@@ -87,6 +90,10 @@ func redactedOrNil(e *core.Error) *core.Error {
 
 // check asks for the latest release, unless that was just done.
 func (s *server) check(ctx context.Context) {
+	u := s.sys.updater()
+	if update.Build(u.Current) != "" {
+		return
+	}
 	s.updates.checking.Lock()
 	defer s.updates.checking.Unlock()
 	s.updates.mu.Lock()
@@ -96,7 +103,7 @@ func (s *server) check(ctx context.Context) {
 	if recent {
 		return
 	}
-	release, err := s.sys.updater().Latest(ctx)
+	release, err := u.Latest(ctx)
 	s.updates.mu.Lock()
 	defer s.updates.mu.Unlock()
 	s.updates.checked, s.updates.failed = time.Now(), nil
@@ -107,14 +114,14 @@ func (s *server) check(ctx context.Context) {
 	s.updates.release = release
 }
 
-// checkDaily checks now and then once a day, while the switch is on.
+// checkDaily checks now and then once a day, while the switch is on. A check
+// that failed is tried again at the next tick.
 func (s *server) checkDaily(ctx context.Context, tick time.Duration) {
 	for {
 		s.updates.mu.Lock()
-		last := s.updates.checked
+		due := s.updates.failed != nil || time.Since(s.updates.checked.Round(0)) >= checkEvery
 		s.updates.mu.Unlock()
-		if !core.LoadConfig().NoUpdateCheck && os.Getenv("BOXHERD_NO_UPDATE_CHECK") == "" &&
-			time.Since(last.Round(0)) >= checkEvery {
+		if !core.LoadConfig().NoUpdateCheck && os.Getenv("BOXHERD_NO_UPDATE_CHECK") == "" && due {
 			s.check(ctx)
 		}
 		select {
@@ -148,7 +155,7 @@ func (s *server) postUpdateInstall(*http.Request) (any, error) {
 	case !update.Newer(release.Version, u.Current) || release.Version == s.updates.installed:
 		err = core.E("update_none")
 	default:
-		s.updates.stage, s.updates.err = "downloading", nil
+		s.updates.stage, s.updates.err, s.updates.manual = "downloading", nil, false
 		s.updates.wg.Add(1)
 	}
 	s.updates.mu.Unlock()
@@ -176,9 +183,10 @@ func (s *server) install(u *update.Client, release update.Release, target update
 		return
 	case result.ServiceError != nil: // the update stands
 		s.updates.err = core.AsError(result.ServiceError)
+		s.updates.manual = true // or the reason would be gone with the window
 	}
 	s.updates.installed = release.Version
-	if target.Kind == update.App && s.relaunch != nil {
+	if target.Kind == update.App && s.relaunch != nil && !s.updates.manual {
 		// Not waited for: relaunching stops this server, which waits for installs.
 		time.AfterFunc(relaunchDelay, func() {
 			if err := s.relaunch(target.Path); err != nil {

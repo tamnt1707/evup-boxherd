@@ -41,7 +41,7 @@ func fakeRelease(t *testing.T) (program string) {
 	t.Cleanup(func() { newUpdater = old })
 	newUpdater = func() *update.Client {
 		c := old()
-		c.API, c.Web = server.URL, server.URL
+		c.API, c.Web, c.Current = server.URL, server.URL, "1.0.0"
 		c.Exe = func() (string, error) { return program, nil }
 		c.Service = func(string) (bool, error) { return true, nil }
 		return c
@@ -83,11 +83,33 @@ func TestUpdateWithoutARelease(t *testing.T) {
 	t.Cleanup(func() { newUpdater = old })
 	newUpdater = func() *update.Client {
 		c := old()
-		c.API = "http://127.0.0.1:1"
+		c.API, c.Current = "http://127.0.0.1:1", "1.0.0"
 		return c
 	}
 	stdout, stderr, code := run(t, "update")
 	if code != core.ExitError || !strings.Contains(stderr, "Could not check") {
 		t.Errorf("exit %d, %q %q", code, stdout, stderr)
+	}
+}
+
+// A build of one's own is never replaced, and nothing is asked for it.
+func TestUpdateOfADevelopmentBuild(t *testing.T) {
+	program := fakeRelease(t)
+	fake := newUpdater
+	for current, want := range map[string]string{"0.0.0-dev": "development build", "1.0.0-rc.1": "cannot be compared"} {
+		newUpdater = func() *update.Client {
+			c := fake()
+			c.Current, c.API = current, "http://127.0.0.1:1"
+			return c
+		}
+		for _, args := range []string{"update --check", "update --yes"} {
+			stdout, stderr, code := run(t, strings.Fields(args)...)
+			if code != core.ExitOK || !strings.Contains(stdout, want) || strings.Contains(stdout, "up to date") {
+				t.Errorf("%s %s: exit %d, %q %q", current, args, code, stdout, stderr)
+			}
+		}
+	}
+	if b, err := os.ReadFile(program); err != nil || strings.Contains(string(b), "9.0.0") {
+		t.Errorf("replaced: %v", err)
 	}
 }

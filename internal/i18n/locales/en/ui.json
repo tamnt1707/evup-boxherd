@@ -323,6 +323,8 @@
   "ui.settings.update_relaunch": "Version {version} is installed. Boxherd is starting again.",
   "ui.settings.update_app": "Version {version} is installed. Quit Boxherd and open it again to use it.",
   "ui.settings.update_ui": "Version {version} is installed. Stop \"boxherd ui\" and run it again to use it.",
+  "ui.settings.update_development": "Development build",
+  "ui.settings.update_uncomparable": "Version {version} cannot be compared with releases",
   "ui.find.title": "New machines",
   "ui.find.name": "Name others see",
   "ui.find.name_hint": "New machines pick this host by this name. A change applies the next time the switch goes on.",

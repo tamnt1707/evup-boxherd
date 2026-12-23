@@ -63,6 +63,7 @@ func fakeSystem() system {
 		updater: func() *update.Client {
 			c := update.New()
 			c.API, c.Web = "http://127.0.0.1:1", "http://127.0.0.1:1"
+			c.Current = "1.0.0" // a release, or nothing would be asked for
 			c.Exe = func() (string, error) { return filepath.Join(os.Getenv("HOME"), "boxherd"), nil }
 			return c
 		},
@@ -72,6 +73,8 @@ func fakeSystem() system {
 			exe:    os.Executable,
 			dialog: func() bool { return true },
 			goos:   runtime.GOOS,
+
+			readOnly: update.ReadOnly,
 		},
 	}
 }

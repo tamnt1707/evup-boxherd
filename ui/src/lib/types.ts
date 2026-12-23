@@ -224,6 +224,8 @@ export interface Discovery {
 /** What is known about newer releases, and about an update under way. */
 export interface UpdateState {
   current: string;
+  /** Why current cannot be compared with releases. */
+  build?: 'development' | 'unknown';
   /** Whether the daily check is on. */
   auto: boolean;
   checked: boolean;

@@ -215,6 +215,17 @@ func TestRedirects(t *testing.T) {
 	}
 }
 
+func TestBuild(t *testing.T) {
+	for v, want := range map[string]string{
+		"1.2.0": "", "0.0.0-dev": Development, "0.2.0-3-gabc-dev": Development,
+		"0.2.0-rc.1": Unknown, "": Unknown, "abc": Unknown,
+	} {
+		if got := Build(v); got != want {
+			t.Errorf("Build(%q) = %q, want %q", v, got, want)
+		}
+	}
+}
+
 // commandInstall is an installed command and a release that has a newer one.
 func commandInstall(t *testing.T) (*release, *Client, string) {
 	t.Helper()
@@ -380,14 +391,87 @@ func TestOneUpdateAtATime(t *testing.T) {
 func TestTargetRefusals(t *testing.T) {
 	c := New()
 	c.GOOS = "darwin"
+	c.ReadOnly = func(path string) bool { return strings.HasPrefix(path, "/mnt/image/") }
 	for path, want := range map[string]string{
-		"/Volumes/Boxherd/Boxherd.app/Contents/MacOS/Boxherd":                  "update_disk_image",
+		"/mnt/image/Boxherd.app/Contents/MacOS/Boxherd":                        "update_disk_image",
 		"/private/var/folders/x/AppTranslocation/y/d/Boxherd.app/C/MacOS/B":    "update_translocated",
 		"/private/var/x/AppTranslocation/y/d/Boxherd.app/Contents/MacOS/Boxhe": "update_translocated",
 	} {
 		c.Exe = func() (string, error) { return path, nil }
 		_, err := c.Target()
 		code(t, err, want)
+	}
+	// A disk that can be written to is not an image because of where it is.
+	c.Exe = func() (string, error) { return "/Volumes/Disk/Boxherd.app/Contents/MacOS/Boxherd", nil }
+	_, err := c.Target()
+	code(t, err, "update_not_writable") // there is no such folder
+}
+
+// What is on disk may be a build of the person's own.
+func TestInstallLeavesADevelopmentBuild(t *testing.T) {
+	for _, installed := range []string{"0.0.0-dev", "1.2.0-rc.1"} {
+		m := newMac(t)
+		bundle(t, m.app, BundleID, installed)
+		_, err := install(m.client)
+		code(t, err, "update_dev_build")
+		if m.version(t) != program(installed) || len(m.release.asked) != 0 {
+			t.Errorf("%s: replaced, or downloaded %q", installed, m.release.asked)
+		}
+	}
+}
+
+func TestInstallNeedsANewEnoughMacOS(t *testing.T) {
+	for _, tt := range []struct {
+		needs, has string
+		ok         bool
+	}{
+		{"15.0", "14.7.2", false},
+		{"14.10", "14.9", false},
+		{"15.0", "nonsense", false},
+		{"15.0", "15.0", true},
+		{"13.0", "26.3", true},
+		{"15", "15.0.1", true},
+	} {
+		m := newMac(t)
+		m.macOS = tt.has
+		write(t, filepath.Join(m.volume, "Boxherd.app", "Contents", "Info.plist"), strings.Replace(plist(BundleID, "1.2.0"),
+			"<dict>", "<dict><key>LSMinimumSystemVersion</key><string>"+tt.needs+"</string>", 1))
+		_, err := install(m.client)
+		if tt.ok {
+			if err != nil {
+				t.Errorf("%+v: %v", tt, err)
+			}
+			continue
+		}
+		code(t, err, "update_invalid")
+		if err != nil && !strings.Contains(core.AsError(err).Args["detail"], tt.needs) {
+			t.Errorf("%+v: %v", tt, err)
+		}
+		if m.version(t) != program("1.1.0") {
+			t.Errorf("%+v: the old app changed", tt)
+		}
+	}
+}
+
+// A swap that fails without having moved the old app leaves nothing behind.
+func TestInstallWhenTheAppIsTakenAway(t *testing.T) {
+	m := newMac(t)
+	inner := m.client.Run
+	m.client.Run = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		if filepath.Base(name) == "codesign" {
+			if err := os.RemoveAll(m.app); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return inner(ctx, name, args...)
+	}
+	_, err := install(m.client)
+	code(t, err, "update_failed")
+	if err != nil && strings.Contains(core.AsError(err).Args["detail"], "the app is left in") {
+		t.Errorf("points at an app that is not there: %v", err)
+	}
+	if got := entries(t, filepath.Dir(m.app)); len(got) != 0 {
+		t.Errorf("left %q", got)
 	}
 }
 
@@ -433,11 +517,12 @@ type mac struct {
 	volume  string // what the disk image holds
 	calls   []string
 	fail    map[string]bool // tool name, or "attach"
+	macOS   string
 }
 
 func newMac(t *testing.T) *mac {
 	t.Helper()
-	m := &mac{release: newRelease(t), fail: map[string]bool{}}
+	m := &mac{release: newRelease(t), fail: map[string]bool{}, macOS: "14.5"}
 	m.release.assets["Boxherd-1.2.0-arm64.dmg"] = "the disk image"
 	m.client = m.release.client()
 	m.client.GOOS = "darwin"
@@ -464,6 +549,8 @@ func newMac(t *testing.T) *mac {
 			return exec.CommandContext(ctx, "cp", "-Rp", args[0], args[1]).CombinedOutput()
 		case "codesign":
 			return nil, nil
+		case "sw_vers":
+			return []byte(m.macOS + "\n"), nil
 		}
 		return run(ctx, name, args...)
 	}

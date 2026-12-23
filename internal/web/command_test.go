@@ -152,6 +152,11 @@ func TestCommandIsTheBinaryItself(t *testing.T) {
 func TestCommandFromADiskImage(t *testing.T) {
 	a, link, _ := commandHost(t)
 	a.s.sys.cli.goos = "darwin"
+	a.s.sys.cli.readOnly = func(path string) bool { return strings.HasPrefix(path, "/Volumes/Boxherd/") }
+	a.s.sys.cli.exe = func() (string, error) { return "/Volumes/Disk/Boxherd.app/Contents/MacOS/Boxherd", nil }
+	if got := commandState(a); got.State != "none" {
+		t.Errorf("a disk that can be written to: %+v", got)
+	}
 	for _, exe := range []string{
 		"/Volumes/Boxherd/Boxherd.app/Contents/MacOS/Boxherd",
 		"/private/var/folders/x/T/AppTranslocation/1A2B/d/Boxherd.app/Contents/MacOS/Boxherd",

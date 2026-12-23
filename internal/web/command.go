@@ -14,6 +14,7 @@ import (
 
 	"boxherd/internal/core"
 	"boxherd/internal/host"
+	"boxherd/internal/update"
 )
 
 // commandLink is where Settings puts the boxherd command.
@@ -26,6 +27,8 @@ type commandSystem struct {
 	exe    func() (string, error)
 	dialog func() bool // whether elevate has a dialog to show
 	goos   string
+	// readOnly reports whether a file is on a volume that cannot be written to.
+	readOnly func(path string) bool
 }
 
 func realCommandSystem() commandSystem {
@@ -39,7 +42,8 @@ func realCommandSystem() commandSystem {
 			_, err := exec.LookPath("pkexec")
 			return err == nil
 		},
-		goos: runtime.GOOS,
+		goos:     runtime.GOOS,
+		readOnly: update.ReadOnly,
 	}
 }
 
@@ -97,7 +101,7 @@ func (c commandSystem) inspect() (commandView, string, error) {
 	}
 	// A disk image, or the copy macOS runs a downloaded app from, goes away.
 	if (v.State == "none" || v.State == "link") && c.goos == "darwin" &&
-		(strings.HasPrefix(exe, "/Volumes/") || strings.Contains(exe, "/AppTranslocation/")) {
+		(c.readOnly(exe) || strings.Contains(exe, "/AppTranslocation/")) {
 		v.State = "unavailable"
 	}
 	// ~/.local/bin usually comes before /usr/local/bin in PATH.

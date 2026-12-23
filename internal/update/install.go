@@ -12,6 +12,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -73,7 +75,7 @@ func (c *Client) Target() (Target, error) {
 		switch {
 		case strings.Contains(exe, "/AppTranslocation/"):
 			return t, core.E("update_translocated", "command", installCommand(t.Kind))
-		case strings.HasPrefix(exe, "/Volumes/"):
+		case c.ReadOnly(exe):
 			return t, core.E("update_disk_image", "command", installCommand(t.Kind))
 		}
 	}
@@ -120,8 +122,13 @@ func (c *Client) Install(ctx context.Context, release Release, target Target, st
 	defer unlock()
 	// Another update, or an install script, may have been here since this
 	// process started. What is installed is never replaced by something older.
-	if installed, ok := c.installed(ctx, target); ok && !Newer(release.Version, installed) {
-		return Result{}, nil
+	if installed, ok := c.installed(ctx, target); ok {
+		if Build(installed) != "" {
+			return Result{}, core.E("update_dev_build", "path", target.Path)
+		}
+		if !Newer(release.Version, installed) {
+			return Result{}, nil
+		}
 	}
 
 	work, err := os.MkdirTemp("", "boxherd-update-*")
@@ -156,14 +163,18 @@ func (c *Client) Install(ctx context.Context, release Release, target Target, st
 	return result, nil
 }
 
-// installed is the version now on disk.
+// installed is the version now on disk. The program says it in full; the
+// bundle's property list, which holds numbers only, stands in when an app's
+// does not run.
 func (c *Client) installed(ctx context.Context, target Target) (string, bool) {
-	if target.Kind == App {
-		info, err := readPlist(filepath.Join(target.Path, "Contents", "Info.plist"))
-		return info["CFBundleShortVersionString"], err == nil
+	if v, err := c.reported(ctx, target.binary()); err == nil {
+		return v, true
 	}
-	v, err := c.reported(ctx, target.Path)
-	return v, err == nil
+	if target.Kind != App {
+		return "", false
+	}
+	info, err := readPlist(filepath.Join(target.Path, "Contents", "Info.plist"))
+	return info["CFBundleShortVersionString"], err == nil
 }
 
 // reported asks a boxherd program for its version.
@@ -336,19 +347,57 @@ func (c *Client) installApp(ctx context.Context, release Release, target Target,
 	if err != nil || info["CFBundleIdentifier"] != BundleID || info["CFBundleShortVersionString"] != release.Version {
 		return core.E("update_invalid", "detail", "it is not Boxherd "+release.Version)
 	}
+	if err := c.macOSAtLeast(ctx, info["LSMinimumSystemVersion"]); err != nil {
+		return err
+	}
 	if err := c.runs(ctx, Target{Kind: App, Path: staged}.binary(), release.Version); err != nil {
 		return err
 	}
 	old := filepath.Join(stage, "old.app")
 	if err := swap(staged, target.Path, old); err != nil {
 		// Should the old app not be where it was, it must not be deleted.
-		if _, gone := os.Lstat(target.Path); gone != nil {
+		if _, moved := os.Lstat(old); moved == nil {
 			keep = true
 			return core.E("update_failed", "detail", err.Error()+"; the app is left in "+old)
 		}
 		return core.E("update_failed", "detail", err.Error())
 	}
 	return nil
+}
+
+// macOSAtLeast refuses an app that needs a newer macOS than this one has:
+// it would replace one that works with one that does not open.
+func (c *Client) macOSAtLeast(ctx context.Context, needs string) error {
+	if needs == "" {
+		return nil
+	}
+	out, err := c.Run(ctx, "/usr/bin/sw_vers", "-productVersion")
+	if err != nil {
+		return core.E("update_failed", "detail", "could not tell the version of macOS: "+reason(err))
+	}
+	has := strings.TrimSpace(string(out))
+	want, wantOK := systemVersion(needs)
+	got, gotOK := systemVersion(has)
+	if !wantOK || !gotOK || slices.Compare(got[:], want[:]) < 0 {
+		return core.E("update_invalid", "detail", "it needs macOS "+needs+" or later; this Mac has "+has)
+	}
+	return nil
+}
+
+// systemVersion reads "15", "15.0" or "15.0.1".
+func systemVersion(v string) (parts [3]int, ok bool) {
+	fields := strings.Split(v, ".")
+	if len(fields) > len(parts) {
+		return parts, false
+	}
+	for i, f := range fields {
+		n, err := strconv.Atoi(f)
+		if err != nil || n < 0 {
+			return parts, false
+		}
+		parts[i] = n
+	}
+	return parts, true
 }
 
 // renameSwap moves target to old and staged to target, and moves old back when

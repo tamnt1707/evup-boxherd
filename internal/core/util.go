@@ -10,8 +10,9 @@ import (
 	"strings"
 )
 
-// Version is the app version, set at build time.
-var Version = "0.1.0"
+// Version is the app version, set at build time. Without that it is a
+// development build, which is never offered a release.
+var Version = "0.0.0-dev"
 
 // Home returns the state directory, ~/.boxherd unless BOXHERD_HOME is set.
 func Home() string {

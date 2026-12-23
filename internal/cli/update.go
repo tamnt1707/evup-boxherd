@@ -17,6 +17,8 @@ type updateReport struct {
 	Available bool   `json:"available"`
 	Notes     string `json:"notes"`
 	Updated   bool   `json:"updated"`
+	// Build is why Current cannot be compared with releases.
+	Build string `json:"build,omitempty"`
 }
 
 func cmdUpdate(a *app, f *flag.FlagSet) func([]string) error {
@@ -24,6 +26,15 @@ func cmdUpdate(a *app, f *flag.FlagSet) func([]string) error {
 	yes := f.Bool("yes", false, a.p.T("cli.flag.yes"))
 	return func([]string) error {
 		u := newUpdater()
+		if build := update.Build(u.Current); build != "" {
+			return a.emit(updateReport{Current: u.Current, Build: build}, func() {
+				key := "cli.update.uncomparable"
+				if build == update.Development {
+					key = "cli.update.development"
+				}
+				a.printf("%s", a.p.T(key, "version", u.Current))
+			})
+		}
 		release, err := u.Latest(a.ctx)
 		if err != nil {
 			return err

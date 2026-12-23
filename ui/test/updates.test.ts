@@ -43,6 +43,15 @@ describe('software update', () => {
     expect(failed.root.querySelector('[role=alert]')).toBeNull();
   });
 
+  it('says why a build is not compared, never that it is up to date', async () => {
+    const dev = await open({ build: 'development', checked: false });
+    expect(dev.root.textContent).toContain(en['ui.settings.update_development']);
+    expect(dev.root.textContent).not.toContain(en['ui.settings.update_current']);
+    const odd = await open({ build: 'unknown', current: '1.0.0-rc.1', checked: false });
+    expect(odd.root.textContent).toContain('1.0.0-rc.1 cannot be compared');
+    expect(odd.root.textContent).not.toContain(en['ui.settings.update_current']);
+  });
+
   it('installs only on the click, and says what to do after', async () => {
     const { root, calls, button } = await open(
       { available: '1.1.0' },

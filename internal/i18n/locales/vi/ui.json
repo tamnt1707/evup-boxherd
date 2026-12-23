@@ -323,6 +323,8 @@
   "ui.settings.update_relaunch": "Đã cài bản {version}. Boxherd đang mở lại.",
   "ui.settings.update_app": "Đã cài bản {version}. Thoát Boxherd rồi mở lại để dùng.",
   "ui.settings.update_ui": "Đã cài bản {version}. Dừng \"boxherd ui\" rồi chạy lại để dùng.",
+  "ui.settings.update_development": "Bản đang phát triển",
+  "ui.settings.update_uncomparable": "Không so sánh được phiên bản {version} với các bản phát hành",
   "ui.find.title": "Máy mới",
   "ui.find.name": "Tên máy khác nhìn thấy",
   "ui.find.name_hint": "Máy mới chọn máy chủ này theo tên đó. Đổi tên có hiệu lực từ lần bật kế tiếp.",

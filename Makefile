@@ -1,4 +1,8 @@
-VERSION ?= 0.1.0
+# A release passes its tag. Anything else is a development build, which is never
+# offered an update.
+VERSION ?= 0.0.0-dev
+# macOS takes numbers only in Info.plist.
+PLIST_VERSION = $(firstword $(subst -, ,$(VERSION)))
 LDFLAGS := -s -w -X boxherd/internal/core.Version=$(VERSION)
 BUILD   := CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)'
 APP        := bin/Boxherd.app
@@ -79,7 +83,7 @@ app: ui
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	cd app && $(APP_ENV) GOARCH=$(APP_ARCH) go build -trimpath -tags production,$(APP_TAGS) -ldflags '$(LDFLAGS)' \
 		-o ../$(APP)/Contents/MacOS/Boxherd .
-	sed 's/__VERSION__/$(VERSION)/g' app/Info.plist > $(APP)/Contents/Info.plist
+	sed 's/__VERSION__/$(PLIST_VERSION)/g' app/Info.plist > $(APP)/Contents/Info.plist
 	cp app/icon.icns $(APP)/Contents/Resources/icon.icns
 	codesign --sign - --force $(APP)
 

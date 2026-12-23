@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -50,7 +51,7 @@ func releases(t *testing.T, a *api) *fakeReleases {
 	}
 	a.s.sys.updater = func() *update.Client {
 		c := update.New()
-		c.API, c.Web = server.URL, server.URL
+		c.API, c.Web, c.Current = server.URL, server.URL, "1.0.0"
 		c.Exe = func() (string, error) { return f.program, nil }
 		c.Service = func(string) (bool, error) { return false, nil }
 		return c
@@ -77,7 +78,7 @@ func TestUpdate(t *testing.T) {
 	f := releases(t, a)
 	var v updateView
 	a.call("GET", "/api/update", "", &v)
-	if v.Checked || v.Available != "" || !v.Auto || v.Current != core.Version || f.checks.Load() != 0 {
+	if v.Checked || v.Available != "" || !v.Auto || v.Current != "1.0.0" || f.checks.Load() != 0 {
 		t.Errorf("before a check: %+v", v)
 	}
 	a.fails("POST", "/api/update/install", "", http.StatusBadRequest, "update_none")
@@ -102,23 +103,140 @@ func TestUpdate(t *testing.T) {
 	a.fails("POST", "/api/update/install", "", http.StatusBadRequest, "update_none")
 }
 
-// The app is told to start again, and only the app.
+// appReleases is releases for a Mac app, with the system's tools faked.
+func appReleases(t *testing.T, a *api, service error) (bundle string) {
+	t.Helper()
+	const image = "the disk image"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/latest"):
+			fmt.Fprint(w, `{"tag_name":"v9.0.0"}`)
+		case strings.HasSuffix(r.URL.Path, "/SHA256SUMS"):
+			fmt.Fprintf(w, "%x  Boxherd-9.0.0-arm64.dmg\n", sha256.Sum256([]byte(image)))
+		default:
+			fmt.Fprint(w, image)
+		}
+	}))
+	t.Cleanup(server.Close)
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle = filepath.Join(root, "Boxherd.app")
+	app := func(path, version string) error {
+		plist := "<plist><dict><key>CFBundleIdentifier</key><string>" + update.BundleID +
+			"</string><key>CFBundleShortVersionString</key><string>" + version + "</string></dict></plist>"
+		if err := os.MkdirAll(filepath.Join(path, "Contents", "MacOS"), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(path, "Contents", "Info.plist"), []byte(plist), 0o644); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(path, "Contents", "MacOS", "Boxherd"), []byte(version), 0o755)
+	}
+	if err := app(bundle, "1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	a.s.sys.updater = func() *update.Client {
+		c := update.New()
+		c.API, c.Web, c.Current, c.GOOS, c.GOARCH = server.URL, server.URL, "1.0.0", "darwin", "arm64"
+		c.Exe = func() (string, error) { return filepath.Join(bundle, "Contents", "MacOS", "Boxherd"), nil }
+		c.Service = func(string) (bool, error) { return false, service }
+		c.Run = func(_ context.Context, name string, args ...string) ([]byte, error) {
+			switch filepath.Base(name) {
+			case "hdiutil":
+				if args[0] == "attach" {
+					return nil, app(filepath.Join(args[slices.Index(args, "-mountpoint")+1], "Boxherd.app"), "9.0.0")
+				}
+				return nil, nil
+			case "ditto":
+				return nil, os.CopyFS(args[1], os.DirFS(args[0]))
+			case "codesign":
+				return nil, nil
+			}
+			// The program of a bundle: its content is its version.
+			b, err := os.ReadFile(name)
+			return []byte(`{"version":"` + string(b) + `"}`), err
+		}
+		return c
+	}
+	return bundle
+}
+
 func TestUpdateRelaunchesTheApp(t *testing.T) {
 	a := newAPI(t)
 	relaunched := make(chan string, 1)
 	a.s.relaunch = func(bundle string) error { relaunched <- bundle; return nil }
-	f := releases(t, a)
-	close(f.hold)
+	bundle := appReleases(t, a, nil)
 	a.call("POST", "/api/update/check", "", nil)
 	a.call("POST", "/api/update/install", "", nil)
 	v := a.updateWhen(func(v updateView) bool { return v.Stage == "" })
-	if v.Restart != "ui" {
-		t.Errorf("a plain program restarts %q", v.Restart)
+	if v.Installed != "9.0.0" || v.Restart != "relaunch" || v.Error != nil {
+		t.Errorf("%+v", v)
 	}
 	select {
-	case bundle := <-relaunched:
-		t.Errorf("relaunched %q", bundle)
-	case <-time.After(relaunchDelay + 500*time.Millisecond):
+	case got := <-relaunched:
+		if got != bundle {
+			t.Errorf("relaunched %q, want %q", got, bundle)
+		}
+	case <-time.After(relaunchDelay + 5*time.Second):
+		t.Error("not relaunched")
+	}
+}
+
+// A service that did not restart is something to read, not to close over.
+func TestNoRelaunchWhenTheServiceFails(t *testing.T) {
+	a := newAPI(t)
+	a.s.relaunch = func(string) error { t.Error("relaunched"); return nil }
+	appReleases(t, a, core.E("service_failed", "detail", "no"))
+	a.call("POST", "/api/update/check", "", nil)
+	a.call("POST", "/api/update/install", "", nil)
+	v := a.updateWhen(func(v updateView) bool { return v.Stage == "" })
+	time.Sleep(relaunchDelay + 500*time.Millisecond)
+	if v.Installed != "9.0.0" || v.Restart != "app" || v.Error == nil || v.Error.Code != "service_failed" {
+		t.Errorf("%+v", v)
+	}
+}
+
+func TestDevelopmentBuildIsOfferedNothing(t *testing.T) {
+	for current, build := range map[string]string{"0.0.0-dev": update.Development, "1.0.0-rc.1": update.Unknown} {
+		a := newAPI(t)
+		f := releases(t, a)
+		newer := a.s.sys.updater
+		a.s.sys.updater = func() *update.Client {
+			c := newer()
+			c.Current = current
+			return c
+		}
+		var v updateView
+		a.call("POST", "/api/update/check", "", &v)
+		if v.Build != build || v.Available != "" || f.checks.Load() != 0 {
+			t.Errorf("%s: asked %d times: %+v", current, f.checks.Load(), v)
+		}
+		a.fails("POST", "/api/update/install", "", http.StatusBadRequest, "update_none")
+	}
+}
+
+func TestFailedDailyCheckIsTriedAgain(t *testing.T) {
+	a := newAPI(t)
+	releases(t, a)
+	t.Setenv("BOXHERD_NO_UPDATE_CHECK", "")
+	working := a.s.sys.updater
+	var asked atomic.Int32
+	a.s.sys.updater = func() *update.Client {
+		c := working()
+		if asked.Add(1) == 1 {
+			c.API = "http://127.0.0.1:1" // no network the first time
+		}
+		return c
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	a.s.checkDaily(ctx, 10*time.Millisecond)
+	var v updateView
+	a.call("GET", "/api/update", "", &v)
+	if v.CheckError != nil || v.Available != "9.0.0" {
+		t.Errorf("%+v", v)
 	}
 }
 

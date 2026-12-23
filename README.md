@@ -66,12 +66,18 @@ are not signed. The app starts again by itself; `boxherd ui` and an app updated
 from a terminal have to be restarted. A background service that runs the updated
 program is restarted.
 
-Boxherd cannot update itself from a disk image, from the temporary copy macOS
-runs a downloaded app from, or in a folder you cannot write to. It then shows
-the install command to run. Each machine updates itself: updating the host does
-not update its clients. The app and a command installed by `get.sh` are updated
-separately. The first release with this feature has to be installed with the
-commands above.
+Boxherd cannot update itself from a disk image or other read-only volume, from
+the temporary copy macOS runs a downloaded app from, or in a folder you cannot
+write to. It then shows the install command to run. An app whose new version
+needs a newer macOS than yours is left as it is. If the background service does
+not restart, the app stays open and shows why. Each machine updates itself:
+updating the host does not update its clients. The app and a command installed
+by `get.sh` are updated separately. The first release with this feature has to
+be installed with the commands above.
+
+A build from source is a **development build** (version `0.0.0-dev`) and is
+never offered an update, so it is not replaced by a release that lacks your
+changes. `VERSION=x.y.z` on the `make` command line builds it as that version.
 
 ## Quick start
 
