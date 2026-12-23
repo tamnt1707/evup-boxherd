@@ -169,6 +169,14 @@ directory), `BOXHERD_ADDRS` (comma-separated addresses instead of Tailscale's),
 `BOXHERD_SSH_PORT`, `BOXHERD_HOSTKEY_DIR`, `BOXHERD_CLAUDE_INSTALL` (installer
 command), `BOXHERD_NO_SERVICE`.
 
+### Try it on one computer
+
+A Linux container can stand in for a second machine (Docker and Tailscale
+needed, tested with OrbStack): `make build`, then
+`scripts/docker-client.sh up`, `scripts/docker-client.sh ui`, choose **Add
+machine**, and run `scripts/docker-client.sh join <invite>`. Remove it with
+`scripts/docker-client.sh down`. The host side uses your real `~/.boxherd`.
+
 ## Bắt đầu nhanh
 
 Boxherd quản lý nhiều máy macOS/Linux của bạn từ một **máy chủ** và giao việc
