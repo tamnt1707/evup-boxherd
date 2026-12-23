@@ -260,7 +260,13 @@ export function connectView(app: App): View {
       h(
         'div',
         { class: 'line end', 'data-key': 'cancel' },
-        button(t('ui.connect.cancel'), () => void del('/api/join')),
+        button(
+          t('ui.connect.cancel'),
+          () =>
+            void action.run(async () => {
+              await del('/api/join');
+            }),
+        ),
       ),
     );
   };

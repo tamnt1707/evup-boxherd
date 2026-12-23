@@ -137,15 +137,6 @@ export class AddMachine {
   }
 
   render(): Child {
-    return (
-      this.open &&
-      dialog(
-        t('ui.add.title'),
-        this.close,
-        ...this.body(),
-        ...this.found(),
-        h('div', { class: 'row' }, button(t('ui.app.close'), this.close)),
-      )
-    );
+    return this.open && dialog(t('ui.add.title'), this.close, ...this.body(), ...this.found());
   }
 }

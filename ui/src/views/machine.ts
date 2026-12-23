@@ -1,6 +1,7 @@
 import { del, get, patch, post, put, segment } from '../lib/api';
 import { h, type Child } from '../lib/dom';
 import { Copier } from '../lib/copy';
+import { forgetPress } from '../lib/feedback';
 import { since } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
 import {
@@ -208,12 +209,15 @@ export function machineView(app: App, name: string): MachineView {
 
   const settingUp = () => actions.setup.busy || operation?.state === 'running';
 
-  const setUp = () =>
+  const setUp = () => {
+    // The work goes on after the request: the button follows it, not this.
+    forgetPress();
     void actions.setup.run(async () => {
       operation = await post<Operation>(`${path}/setup`, {
         use_token: useToken && app.state.has_token,
       });
     });
+  };
 
   /** With the machine's own login chosen and none there, setup cannot work. */
   const needsSignIn = (m: Machine) =>
@@ -292,6 +296,7 @@ export function machineView(app: App, name: string): MachineView {
               { 'data-key': 'setup' },
               button(t('ui.claude.setup'), setUp, {
                 class: 'primary',
+                'data-state': settingUp() && 'busy',
                 disabled: settingUp() || m.status === 'offline',
               }),
             ),

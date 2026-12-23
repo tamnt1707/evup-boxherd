@@ -124,15 +124,7 @@ export class Findable {
           ),
         ];
       case 'approved':
-        return [
-          pairingCode(r.code),
-          h('p', { role: 'status' }, t('ui.request.approved')),
-          h(
-            'div',
-            { class: 'row end' },
-            button(t('ui.app.close'), () => this.dismiss(r.id)),
-          ),
-        ];
+        return [pairingCode(r.code), h('p', { role: 'status' }, t('ui.request.approved'))];
       case 'paired':
         return end(notice('ok', t('ui.request.joined', { name: r.alias ?? r.name })));
       case 'failed':

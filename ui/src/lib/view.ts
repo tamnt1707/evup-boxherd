@@ -1,5 +1,6 @@
 import { toApiError } from './api';
 import type { Child } from './dom';
+import { paint, track } from './feedback';
 import type { Route } from './router';
 import type { ApiError, AppState } from './types';
 import type { Findable } from '../views/findable';
@@ -40,19 +41,24 @@ export class Action {
 
   async run(work: () => Promise<void>): Promise<boolean> {
     if (this.busy) return false;
+    const outcome = track();
     this.busy = true;
     this.error = undefined;
     this.app.render();
+    paint();
     try {
       await work();
+      outcome(true);
       return true;
     } catch (error) {
       this.error = toApiError(error);
       this.app.fail(this.error);
+      outcome(false);
       return false;
     } finally {
       this.busy = false;
       this.app.render();
+      paint();
     }
   }
 }

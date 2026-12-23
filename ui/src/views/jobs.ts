@@ -56,6 +56,7 @@ export function jobsView(app: App, route: Route): View {
   let blank = false;
   const draft = { target: '', prompt: '', name: '', model: '', worktree: false };
   const start = new Action(app);
+  const refresh = new Action(app);
   const copier = new Copier(app);
 
   /** Opens the detail of the job that is selected now. */
@@ -296,7 +297,7 @@ export function jobsView(app: App, route: Route): View {
           'div',
           { class: 'empty stack', 'data-key': 'empty' },
           h('p', { class: 'muted' }, t('ui.jobs.empty')),
-          button(t('ui.jobs.new'), open, { class: 'primary' }),
+          machines.length > 0 && button(t('ui.jobs.new'), open, { class: 'primary' }),
         )
       : h('ul', { class: 'items', 'data-key': 'items' }, all.map(row));
 
@@ -317,12 +318,16 @@ export function jobsView(app: App, route: Route): View {
             iconButton(
               'refresh',
               t('ui.machines.refresh'),
-              () => void post('/api/machines/refresh'),
+              () =>
+                void refresh.run(async () => {
+                  await post('/api/machines/refresh');
+                }),
             ),
-            button(`+ ${t('ui.jobs.new_short')}`, open, {
-              class: 'primary',
-              'aria-label': t('ui.jobs.new'),
-            }),
+            machines.length > 0 &&
+              button(`+ ${t('ui.jobs.new_short')}`, open, {
+                class: 'primary',
+                'aria-label': t('ui.jobs.new'),
+              }),
           ),
           jobs ? list(jobs) : spinner(),
         ),

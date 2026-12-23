@@ -2,6 +2,7 @@ import { get, takeToken, toApiError } from './lib/api';
 import { setUpWindow } from './lib/chrome';
 import { watchCounts } from './lib/counts';
 import { h, morph } from './lib/dom';
+import { paint, watchPresses } from './lib/feedback';
 import { following } from './lib/follow';
 import { errorText, setCatalog, t, type UiKey } from './lib/i18n';
 import { closeMenu, syncMenu } from './lib/menu';
@@ -236,6 +237,7 @@ function render(): void {
   if (dialogs.length > 0) closeMenu();
   else syncMenu();
   applyReveal(root);
+  paint();
 }
 
 const isExpired = (): boolean => expired;
@@ -310,5 +312,6 @@ window.setInterval(() => {
 }, 1000);
 
 setUpWindow();
+watchPresses();
 takeToken(location, history);
 void start();

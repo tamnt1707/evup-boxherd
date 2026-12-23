@@ -978,6 +978,60 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* What a pressed button says about its work, in the place of its label, so that
+   nothing moves. */
+button[data-state] {
+  --mark: var(--foreground);
+  position: relative;
+  color: transparent;
+}
+
+button.primary[data-state] {
+  --mark: var(--primary-foreground);
+}
+
+button[data-state]::after {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: var(--mark);
+  display: grid;
+  place-items: center;
+}
+
+button[data-state='done']::after {
+  content: '✓';
+}
+
+button[data-state='failed']::after {
+  content: '✗';
+}
+
+button[data-state='failed']:not(.primary) {
+  --mark: var(--destructive);
+}
+
+button[data-state='busy'] {
+  cursor: progress;
+  opacity: 1;
+}
+
+button[data-state='busy']::after {
+  content: '';
+  width: 0.9em;
+  height: 0.9em;
+  border: 2px solid var(--mark);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button[data-state='busy']::after {
+    animation: none;
+  }
+}
+
 /* Conversation */
 
 .list-plain {
