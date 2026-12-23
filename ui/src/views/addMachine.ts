@@ -1,4 +1,4 @@
-import { del, get, post, toApiError } from '../lib/api';
+import { del, get, post, segment, toApiError } from '../lib/api';
 import { h, type Child } from '../lib/dom';
 import { countdown, untilNextSecond } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
@@ -99,7 +99,16 @@ export class AddMachine {
         notice('ok', t('ui.add.joined', { name })),
         h(
           'a',
-          { class: 'button', href: `#/machines/${encodeURIComponent(name)}` },
+          {
+            class: 'button',
+            href: `#/machines/${segment(name)}`,
+            // Following the link alone would leave this dialog over the machine.
+            onclick: (e: Event) => {
+              e.preventDefault();
+              this.close();
+              this.app.navigate(`#/machines/${segment(name)}`);
+            },
+          },
           t('ui.add.open', { name }),
         ),
       ];
