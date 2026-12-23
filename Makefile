@@ -25,7 +25,7 @@ LINT_IMAGE ?= golangci/golangci-lint:v2.16.0
 IN_DOCKER := docker run --rm -v '$(CURDIR)':/src:ro -w /src \
 	-v boxherd-gomod:/go/pkg/mod -v boxherd-gocache:/root/.cache
 
-.PHONY: all fmt fmt-check lint test ui ui-check build dist check e2e test-docker lint-docker install app app-install app-check dmg checksums clean
+.PHONY: all fmt fmt-check lint test ui ui-check build dist check e2e test-docker lint-docker install app app-install app-check dmg checksums release clean
 
 all: build
 
@@ -105,6 +105,10 @@ dmg:
 
 # The checksums of a release, over `make dist` and both disk images. It fails
 # when one of them is missing.
+# Build and publish a release from this Mac; see scripts/release.sh.
+release:
+	scripts/release.sh "$(VERSION)"
+
 checksums:
 	cd dist && shasum -a 256 $(RELEASE_ASSETS) > SHA256SUMS
 

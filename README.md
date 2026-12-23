@@ -336,9 +336,16 @@ make test-docker  # go test -race on Linux
 make lint-docker  # golangci-lint on Linux
 ```
 
-GitHub Actions only builds and releases (push a `v*` tag to publish the binaries,
-both `.dmg` files and `SHA256SUMS`), so run `make check` and `make e2e` before
-pushing.
+GitHub Actions only checks that the program builds, so run `make check` and
+`make e2e` before pushing. To publish a release, on a Mac with `gh` signed in and
+`main` pushed:
+
+```sh
+make release VERSION=1.2.3
+```
+
+It runs `make check`, tags `v1.2.3`, builds the binaries and both `.dmg` files
+from that tag, and uploads them with `SHA256SUMS`. `DRY_RUN=1` builds only.
 
 Build with `make build`, not `go build` alone: the web UI has to be built first
 (`make ui`) to be embedded in the binary. `make dist` cross-compiles for `darwin`

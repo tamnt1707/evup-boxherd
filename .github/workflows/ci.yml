@@ -1,11 +1,11 @@
-# GitHub Actions only builds and releases. Tests and lint run on the developer's
-# machine before pushing: `make check` and `make e2e`.
+# GitHub Actions only checks that every platform still builds. Tests, lint and
+# releases run on the developer's machine: `make check`, `make e2e` and
+# `make release VERSION=x.y.z`.
 name: build
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
 
 permissions:
   contents: read
@@ -25,64 +25,9 @@ jobs:
         with:
           node-version: 26
       - name: cross-compile
-        run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            make dist VERSION="${GITHUB_REF_NAME#v}"
-          else
-            make dist
-          fi
+        run: make dist
       - uses: actions/upload-artifact@v4
         with:
           name: boxherd
           path: dist/
           if-no-files-found: error
-
-  dmg:
-    if: github.ref_type == 'tag'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-      # The runner is Apple silicon; the Intel image is cross-compiled.
-      - name: disk images
-        run: |
-          make dmg VERSION="${GITHUB_REF_NAME#v}" APP_ARCH=arm64
-          make dmg VERSION="${GITHUB_REF_NAME#v}" APP_ARCH=amd64
-      - uses: actions/upload-artifact@v4
-        with:
-          name: boxherd-dmg
-          path: dist/*.dmg
-          if-no-files-found: error
-
-  release:
-    if: github.ref_type == 'tag'
-    needs: [build, dmg]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-      # Also stops the release when an asset is missing.
-      - name: checksums
-        run: make checksums VERSION="${GITHUB_REF_NAME#v}"
-      - name: publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # A tag such as v1.0.0-rc.1 is a pre-release: it is not "latest", so
-        # neither the install scripts nor the update offer it.
-        run: |
-          flags=(--generate-notes)
-          case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" "${flags[@]}"
