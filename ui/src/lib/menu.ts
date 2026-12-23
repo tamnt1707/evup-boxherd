@@ -135,7 +135,7 @@ function openMenu(menu: RowMenu, x: number, y: number): void {
   const outside = (event: Event) => {
     if (inside(event.target)) return;
     // The row's own button closes the menu by its click.
-    const own = event.target instanceof Element && event.target.closest('.more');
+    const own = event.target instanceof Element && event.target.closest('[aria-haspopup]');
     if (own && own.closest('[data-menu-row]') === rowOf(menu.key)) return;
     closeMenu();
   };
@@ -163,7 +163,7 @@ function openMenu(menu: RowMenu, x: number, y: number): void {
       window.removeEventListener('blur', leave);
       window.removeEventListener('hashchange', leave);
       el.remove();
-      if (restore) rowOf(menu.key)?.querySelector<HTMLElement>('a')?.focus();
+      if (restore) rowOf(menu.key)?.querySelector<HTMLElement>('a, input')?.focus();
       menu.changed();
     },
   };
@@ -213,6 +213,12 @@ export const menuButton = (menu: RowMenu): HTMLElement => {
   };
   return el;
 };
+
+/** For a button other than "⋯": opens the menu under it, or closes it. */
+export function toggleMenu(menu: RowMenu, el: Element): void {
+  if (open?.key === menu.key) closeMenu(true);
+  else openBeside(menu, el);
+}
 
 /** Puts a name on the clipboard. Without access to it, nothing happens. */
 export function copyName(name: string): void {

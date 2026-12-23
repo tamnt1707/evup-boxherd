@@ -50,9 +50,17 @@ async function connect(join: JoinView) {
 describe('connect: hosts found on the network', () => {
   it('keeps two of one name apart and reviews the one chosen', async () => {
     const { root, posted } = await connect({ state: 'idle' });
-    await vi.waitFor(() => expect(root.textContent).toContain('10.0.0.6'));
-    expect(root.textContent).toContain('10.0.0.5');
-    root.querySelector<HTMLButtonElement>('[data-key="host-h-2-10.0.0.6"] button')?.click();
+    await vi.waitFor(() => expect(root.textContent).toContain('2 found on the network'));
+    // The hosts take no room until asked for.
+    expect(root.textContent).not.toContain('10.0.0.6');
+    root.querySelector<HTMLButtonElement>('.picker')?.click();
+    const items = () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')];
+    expect(items().map((i) => i.textContent)).toEqual([
+      'studio · 10.0.0.5 · Local network',
+      'studio · 10.0.0.6 · Local network',
+      en['ui.connect.search'],
+    ]);
+    items()[1]?.click();
     await vi.waitFor(() =>
       expect(root.textContent).toContain(
         en['ui.connect.change_key_lan'].replace('{addrs}', '10.0.0.6'),

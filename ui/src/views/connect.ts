@@ -3,6 +3,7 @@ import { h, type Child } from '../lib/dom';
 import { since } from '../lib/format';
 import { errorText, t, type UiKey } from '../lib/i18n';
 import type { AwakeMode, ClientView, FoundHost, JoinPlan, JoinView } from '../lib/types';
+import { toggleMenu, type RowMenu } from '../lib/menu';
 import { Action, type App, type View } from '../lib/view';
 import {
   awakeGroup,
@@ -79,50 +80,64 @@ export function connectView(app: App): View {
       draft.alias ||= plan.alias;
     });
 
-  const hostList = () =>
-    group(
+  // One box for both: type an address, or take a host from the menu beside it.
+  const hostMenu: RowMenu = {
+    key: 'hosts',
+    name: '',
+    entries: () => [
+      ...(hosts ?? []).map((f) => ({
+        // Two hosts may have one name: the address tells them apart.
+        label: `${f.name} · ${f.addr} · ${f.tailscale ? 'Tailscale' : t('ui.connect.via_lan')}`,
+        run: () => {
+          draft.address = f.addr;
+          reviewChanges(f.addr.includes(':') ? `[${f.addr}]:${f.port}` : `${f.addr}:${f.port}`);
+        },
+      })),
+      ...(hosts?.length ? ['separator' as const] : []),
+      { label: t('ui.connect.search'), run: () => void scan(), disabled: search.busy },
+    ],
+    changed: () => app.render(),
+  };
+
+  const found = (): string => {
+    if (search.busy) return t('ui.connect.searching');
+    if (!hosts?.length) return t('ui.connect.none');
+    return t('ui.connect.count', { count: hosts.length });
+  };
+
+  const hostPicker = () => {
+    const box = input(draft.address, (v) => (draft.address = v), {
+      required: true,
+      placeholder: t('ui.connect.address_hint'),
+    });
+    const picker = fieldRow(
+      'ui.connect.address',
+      'host-address',
+      box,
+      { hint: 'hosts-status', onsubmit: () => reviewChanges(draft.address.trim()) },
+      button('▾', () => undefined, {
+        class: 'picker',
+        'aria-label': t('ui.connect.found'),
+        'aria-haspopup': 'menu',
+        title: t('ui.connect.found'),
+      }),
+      h('button', { type: 'submit', disabled: review.busy }, t('ui.connect.address_go')),
+    );
+    const open = picker.querySelector<HTMLButtonElement>('.picker');
+    if (open) open.onclick = (e) => toggleMenu(hostMenu, e.currentTarget as Element);
+    picker.setAttribute('data-menu-row', hostMenu.key);
+    return group(
       'found',
       {
-        title: t('ui.connect.found'),
-        footer: [errorNotice(search.error), address !== '' && errorNotice(review.error)],
+        footer: [
+          h('p', { id: 'hosts-status', role: 'status' }, found()),
+          errorNotice(search.error),
+          address !== '' && errorNotice(review.error),
+        ],
       },
-      search.busy && h('p', { class: 'pad muted', role: 'status' }, t('ui.connect.searching')),
-      !search.busy && hosts?.length === 0 && h('p', { class: 'pad muted' }, t('ui.connect.none')),
-      ...(hosts ?? []).map((f) =>
-        row(
-          `host-${f.host_id}-${f.addr}`,
-          // Two hosts may have one name: the address tells them apart.
-          h(
-            'span',
-            { class: 'stack-sm' },
-            h('strong', {}, f.name),
-            h(
-              'span',
-              { class: 'small muted' },
-              `${f.addr} · ${f.tailscale ? 'Tailscale' : t('ui.connect.via_lan')}`,
-            ),
-          ),
-          button(
-            t('ui.connect.select'),
-            () =>
-              reviewChanges(f.addr.includes(':') ? `[${f.addr}]:${f.port}` : `${f.addr}:${f.port}`),
-            { 'aria-label': t('ui.connect.pick', { name: f.name }), disabled: review.busy },
-          ),
-        ),
-      ),
-      fieldRow(
-        'ui.connect.address',
-        'host-address',
-        input(draft.address, (v) => (draft.address = v), { required: true }),
-        { onsubmit: () => reviewChanges(draft.address.trim()) },
-        h('button', { type: 'submit', disabled: review.busy }, t('ui.connect.address_go')),
-      ),
-      h(
-        'div',
-        { class: 'line end', 'data-key': 'again' },
-        button(t('ui.connect.search'), () => void scan(), { disabled: search.busy }),
-      ),
+      picker,
     );
+  };
 
   // Connecting from a host gives the other host a way to its machines.
   const dual = () => app.state.is_host && warning('dual', t('ui.warn.dual'));
@@ -406,7 +421,7 @@ export function connectView(app: App): View {
             });
           }),
         ),
-      ...(plan ? [changes(plan)] : [hostList(), inviteForm()]),
+      ...(plan ? [changes(plan)] : [hostPicker(), inviteForm()]),
     ];
   };
 

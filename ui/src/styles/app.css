@@ -552,6 +552,11 @@ main.split > .notice {
   }
 }
 
+.control > .picker {
+  flex: none;
+  padding-inline: 0.625rem;
+}
+
 .menu {
   position: fixed;
   z-index: 20;
