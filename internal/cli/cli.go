@@ -73,6 +73,7 @@ func commands() []command {
 		{"accept", "start", "[--ttl 10m]", 0, 0, cmdAccept},
 		{"join", "start", "[<invite>|<address>] [--alias name] [--yes] [--list]", 0, 1, cmdJoin},
 		{"setup", "start", "<alias> [--login]", 1, 1, cmdSetup},
+		{"logout", "start", "<alias> [--yes]", 1, 1, cmdLogout},
 		{"leave", "start", "[--yes]", 0, 0, cmdLeave},
 
 		{"ls", "machines", "[--watch]", 0, 0, cmdList},

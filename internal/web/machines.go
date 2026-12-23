@@ -246,6 +246,25 @@ func (s *server) putMachineAwake(r *http.Request) (any, error) {
 	return ok, h.SetAwake(r.Context(), r.PathValue("alias"), in.Mode)
 }
 
+func (s *server) postLogout(r *http.Request) (any, error) {
+	var in struct {
+		Login string `json:"login"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	// "" is a release that does not say how it is signed in; it answers that it
+	// needs an update.
+	if in.Login != "" && in.Login != core.LoginToken && in.Login != core.LoginOwn {
+		return nil, core.E("bad_request")
+	}
+	h, err := s.openHost()
+	if err != nil {
+		return nil, err
+	}
+	return h.Logout(r.Context(), r.PathValue("alias"), in.Login)
+}
+
 func validAwake(mode string) bool { return mode == "off" || mode == "jobs" || mode == "always" }
 
 func (s *server) postProject(r *http.Request) (any, error) {

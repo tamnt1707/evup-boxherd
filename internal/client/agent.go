@@ -18,6 +18,10 @@ func Status(ctx context.Context) *core.MachineStatus {
 	if core.ReadJSON(core.Path("heartbeat.json"), &hb) == nil && time.Since(hb.Time) < 20*time.Second {
 		s.Service, s.AwakeError = true, hb.AwakeError
 	}
+	// Said even when Claude does not work, so the token can still be removed.
+	if hasToken() {
+		s.Login = core.LoginToken
+	}
 	s.ClaudePath = FindClaude()
 	if s.ClaudePath == "" {
 		s.Problem = "claude_missing"
@@ -25,6 +29,9 @@ func Status(ctx context.Context) *core.MachineStatus {
 	}
 	s.ClaudeVersion = claudeVersion(s.ClaudePath)
 	s.LoggedIn = s.ClaudeVersion != "" && loggedIn(s.ClaudePath)
+	if s.LoggedIn && s.Login == "" {
+		s.Login = core.LoginOwn
+	}
 	switch {
 	case s.ClaudeVersion == "":
 		s.Problem = "claude_failing"
@@ -71,6 +78,7 @@ func dispatch(ctx context.Context, req core.Request) (any, error) {
 		Mode   string        `json:"mode"`
 		Path   string        `json:"path"`
 		Token  string        `json:"token"`
+		Login  string        `json:"login"`
 		Job    core.JobStart `json:"job"`
 	}
 	if len(req.Params) > 0 {
@@ -86,6 +94,8 @@ func dispatch(ctx context.Context, req core.Request) (any, error) {
 		return Status(ctx), nil
 	case "setup":
 		return Setup(ctx, SetupParams{Token: p.Token})
+	case "logout":
+		return Logout(ctx, LogoutParams{Login: p.Login})
 	case "token.clear":
 		return struct{}{}, ClearToken()
 	case "awake":

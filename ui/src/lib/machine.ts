@@ -65,6 +65,13 @@ export const needsSetup = (machine: Machine): boolean =>
 export const canRunJob = (machine: Machine): boolean =>
   !needsSetup(machine) && machine.status !== 'offline' && !machine.pending_removal;
 
+/** Claude Code is installed, current and signed in: there is nothing to set up. */
+export const signedIn = ({ report }: Machine): boolean =>
+  report !== undefined && report.logged_in && !report.problem && report.claude_version !== '';
+
+/** Whether a job runs there, which keeps it from being logged out. */
+export const busy = (machine: Machine): boolean => (machine.report?.running?.length ?? 0) > 0;
+
 /** The one figure a list row shows, chosen by the status. */
 export function rowFigure(machine: Machine, checked: boolean): string {
   const look = machineLook(machine, checked);

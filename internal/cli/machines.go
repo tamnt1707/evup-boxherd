@@ -137,6 +137,46 @@ func (a *app) setupWithLogin(h *host.Host, alias string) (*client.SetupResult, e
 	return a.setup(h, alias, false)
 }
 
+func cmdLogout(a *app, f *flag.FlagSet) func([]string) error {
+	yes := f.Bool("yes", false, a.p.T("cli.flag.yes"))
+	return func(args []string) error {
+		alias := args[0]
+		return withHost(func(h *host.Host) error {
+			m, err := h.Store.Machine(alias)
+			if err != nil {
+				return err
+			}
+			// The question depends on how the machine is signed in now.
+			var status core.MachineStatus
+			if err := host.Call(a.ctx, m, "status", struct{}{}, &status); err != nil {
+				return err
+			}
+			if status.Login == "" {
+				// Signed in without saying how: a release from before logout.
+				if status.LoggedIn {
+					return core.E("unknown_op", "op", "logout", "machine", alias)
+				}
+				return a.emit(map[string]any{"alias": alias, "removed": "", "logged_in": false}, func() {
+					a.printf("%s", a.p.T("cli.logout.nothing", "name", alias))
+				})
+			}
+			if err := a.confirm(a.p.T("cli.logout.confirm_"+status.Login, "name", alias), *yes); err != nil {
+				return err
+			}
+			res, err := h.Logout(a.ctx, alias, status.Login)
+			if err != nil {
+				return err
+			}
+			return a.emit(map[string]any{"alias": alias, "removed": res.Removed, "logged_in": res.LoggedIn}, func() {
+				a.printf("%s", a.p.T("cli.logout.done_"+res.Removed, "name", alias))
+				if res.LoggedIn {
+					a.note(a.p.T("cli.logout.own_remains", "name", alias))
+				}
+			})
+		})
+	}
+}
+
 func cmdDescribe(a *app, _ *flag.FlagSet) func([]string) error {
 	return func(args []string) error {
 		text := strings.Join(args[1:], " ")

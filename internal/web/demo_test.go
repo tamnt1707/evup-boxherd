@@ -104,7 +104,7 @@ func seedDemo(t *testing.T, s *server) {
 	}
 	ok := func(mem, used, cpu float64, awake string) core.MachineStatus {
 		return core.MachineStatus{MemoryGB: int(mem), ClaudeVersion: "2.1.301", ClaudePath: "/usr/local/bin/claude",
-			LoggedIn: true, Awake: awake, Service: true,
+			LoggedIn: true, Login: core.LoginToken, Awake: awake, Service: true,
 			Metrics: &core.Metrics{CPUPercent: cpu, CPUs: 12, Load1: 1.4, MemTotalBytes: uint64(mem * gb),
 				MemUsedBytes: uint64(used * gb), DiskTotalBytes: 960 * gb, DiskFreeBytes: 410 * gb, UptimeSeconds: 260000}}
 	}
@@ -125,10 +125,12 @@ func seedDemo(t *testing.T, s *server) {
 		json.RawMessage(`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"rank/score.go"}}]}}`),
 		json.RawMessage(`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"go test ./rank/..."}}]}}`),
 	}
-	machine("mini", "SHA256:mini", "darwin", "arm64", "Mac mini in the living room", ok(16, 9.2, 12, "jobs"), nil,
+	own := ok(16, 9.2, 12, "jobs")
+	own.Login = core.LoginOwn
+	machine("mini", "SHA256:mini", "darwin", "arm64", "Mac mini in the living room", own, nil,
 		[]host.Project{{Name: "blog", Path: "/Users/demo/blog", Allow: []string{}}})
 	stale := ok(8, 7.4, 4, "jobs")
-	stale.LoggedIn, stale.Problem = false, "logged_out"
+	stale.LoggedIn, stale.Login, stale.Problem = false, "", "logged_out"
 	stale.Metrics.DiskFreeBytes = 31 * gb
 	machine("pi", "SHA256:pi", "linux", "arm64", "Raspberry Pi 5", stale, []string{"home"}, nil)
 

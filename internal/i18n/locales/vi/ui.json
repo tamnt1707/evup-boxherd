@@ -332,5 +332,12 @@
   "ui.menu.copy_name": "Sao chép tên",
   "ui.menu.new_job_here": "Công việc mới trên máy này",
   "ui.job.stop_confirm": "Dừng {name}?",
-  "ui.job.stop_body": "Claude sẽ ngừng lượt đang làm. Những gì đã thay đổi vẫn giữ nguyên."
+  "ui.job.stop_body": "Claude sẽ ngừng lượt đang làm. Những gì đã thay đổi vẫn giữ nguyên.",
+  "ui.claude.login_token": "Token dùng chung",
+  "ui.claude.login_own": "Đăng nhập riêng của máy",
+  "ui.claude.logout": "Đăng xuất",
+  "ui.claude.logout_busy": "Máy đó đang chạy công việc. Đợi xong hoặc dừng công việc rồi mới đăng xuất.",
+  "ui.claude.logout_confirm": "Đăng xuất trên {name}?",
+  "ui.claude.logout_token": "Token dùng chung được gỡ khỏi máy đó; token lưu ở đây vẫn giữ. Máy đó không chạy được công việc cho đến khi đăng nhập lại, trừ khi nó có đăng nhập Claude riêng.",
+  "ui.claude.logout_own": "Claude Code bị đăng xuất với người dùng đó trên máy đó, kể cả ngoài Boxherd. Máy đó không chạy được công việc cho đến khi đăng nhập lại."
 }

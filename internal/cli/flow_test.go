@@ -67,6 +67,7 @@ type machine struct {
 	LatencyMS int    `json:"latency_ms"`
 	Report    *struct {
 		Awake   string `json:"awake"`
+		Login   string `json:"login"`
 		Metrics *struct {
 			CPUs     int    `json:"cpus"`
 			MemTotal uint64 `json:"mem_total_bytes"`

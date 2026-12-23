@@ -1,7 +1,7 @@
 import { get, post, segment } from '../lib/api';
 import { h } from '../lib/dom';
 import { t } from '../lib/i18n';
-import { canRunJob, rowFigure, rowNote, summary } from '../lib/machine';
+import { busy, canRunJob, rowFigure, rowNote, signedIn, summary } from '../lib/machine';
 import { copyName, menuButton, menuRow, type MenuEntry, type RowMenu } from '../lib/menu';
 import { inDetail, reveal } from '../lib/reveal';
 import { pick, type Route } from '../lib/router';
@@ -77,14 +77,20 @@ export function machinesView(app: App, name?: string): View {
       },
       edit(t('ui.project.add'), '#project-name'),
       edit(t('ui.menu.rename'), '#alias'),
-      {
-        label: t('ui.claude.setup'),
-        disabled: unusable,
-        run: () => {
-          reveal(inDetail(alias, '[data-key="claude"]'), { focus: false });
-          onDetail(alias, (d) => d.setUp());
-        },
-      },
+      signedIn(m)
+        ? {
+            label: t('ui.claude.logout'),
+            disabled: unusable || busy(m),
+            run: () => onDetail(alias, (d) => d.askLogout(m.report?.login ?? '')),
+          }
+        : {
+            label: t('ui.claude.setup'),
+            disabled: unusable,
+            run: () => {
+              reveal(inDetail(alias, '[data-key="claude"]'), { focus: false });
+              onDetail(alias, (d) => d.setUp());
+            },
+          },
       { group: t('ui.awake.label'), items: [awake('off'), awake('jobs'), awake('always')] },
       { label: t('ui.menu.copy_name'), run: () => copyName(alias) },
       'separator',

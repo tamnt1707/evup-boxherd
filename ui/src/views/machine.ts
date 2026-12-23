@@ -2,7 +2,15 @@ import { del, get, patch, post, put, segment } from '../lib/api';
 import { h, type Child } from '../lib/dom';
 import { since } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
-import { canRunJob, currentJob, hardware, measurements, problemText } from '../lib/machine';
+import {
+  busy,
+  canRunJob,
+  currentJob,
+  hardware,
+  measurements,
+  problemText,
+  signedIn,
+} from '../lib/machine';
 import type { AwakeMode, JobRef, Machine, Machines, Operation, Project } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
 import {
@@ -38,7 +46,11 @@ export interface MachineView extends View {
   setAwake(mode: AwakeMode): void;
   /** Asks before the machine is removed or forgotten. */
   ask(what: 'remove' | 'forget'): void;
+  /** Asks before the login named is removed from the machine. */
+  askLogout(login: Login): void;
 }
+
+type Login = 'token' | 'own' | '';
 
 export function machineView(app: App, name: string): MachineView {
   let data: Machines | undefined;
@@ -47,15 +59,21 @@ export function machineView(app: App, name: string): MachineView {
   let saved = false;
   let operation: Operation | undefined;
   let useToken = app.state.has_token;
-  let confirming: 'remove' | 'forget' | undefined;
+  let confirming: 'remove' | 'forget' | 'logout' | undefined;
   let chosen: AwakeMode | undefined;
   const project = { name: '', path: '', allow: '' };
+  /**
+   * The login the logout question is about: the question and the request name
+   * the same one, whatever a poll brings meanwhile.
+   */
+  let asked: Login = '';
   const actions = {
     awake: new Action(app),
     setup: new Action(app),
     project: new Action(app),
     edit: new Action(app),
     remove: new Action(app),
+    logout: new Action(app),
   };
   const path = `/api/machines/${segment(name)}`;
 
@@ -191,9 +209,68 @@ export function machineView(app: App, name: string): MachineView {
       });
     });
 
+  /** How to sign in and the button that does it. */
+  const signIn = (m: Machine): Child[] => {
+    const hasToken = app.state.has_token;
+    return [
+      h(
+        'fieldset',
+        { class: 'stack-sm' },
+        h('legend', {}, t('ui.claude.method')),
+        radio(useToken && hasToken, t('ui.claude.use_token'), () => (useToken = true), !hasToken),
+        !hasToken &&
+          h(
+            'p',
+            { class: 'small muted' },
+            `${t('ui.claude.no_token')} `,
+            h('a', { href: '#/settings' }, t('ui.claude.add_token')),
+          ),
+        radio(!(useToken && hasToken), t('ui.claude.keep_login'), () => (useToken = false), false),
+      ),
+      !(useToken && hasToken) &&
+        h(
+          'div',
+          { class: 'stack-sm', 'data-key': 'login-command' },
+          h('p', { class: 'small muted' }, t('ui.claude.login_command')),
+          h('code', { class: 'mono' }, `boxherd setup ${m.alias} --login`),
+        ),
+      h('p', { class: 'small muted' }, t('ui.claude.setup_hint')),
+      errorNotice(actions.setup.error),
+      setupStatus(),
+      h(
+        'div',
+        { 'data-key': 'setup' },
+        button(t('ui.claude.setup'), setUp, {
+          class: 'primary',
+          disabled: settingUp() || m.status === 'offline',
+        }),
+      ),
+    ];
+  };
+
+  const signOut = (m: Machine): Child[] => [
+    busy(m) && h('p', { class: 'small muted' }, t('ui.claude.logout_busy')),
+    errorNotice(actions.logout.error),
+    setupStatus(),
+    h(
+      'div',
+      { 'data-key': 'logout' },
+      button(t('ui.claude.logout'), () => askLogout(m.report?.login ?? ''), {
+        class: 'danger',
+        disabled: actions.logout.busy || m.status === 'offline' || m.pending_removal || busy(m),
+      }),
+    ),
+  ];
+
+  const loginName = (m: Machine): string => {
+    const report = m.report;
+    if (!report) return t('ui.claude.unknown');
+    if (!report.logged_in) return t('ui.claude.logged_out');
+    return t(report.login ? `ui.claude.login_${report.login}` : 'ui.claude.logged_in');
+  };
+
   const claude = (m: Machine) => {
     const report = m.report;
-    const hasToken = app.state.has_token;
     const line = (label: string, value: string) =>
       h('div', { class: 'line' }, h('span', {}, label), h('span', { class: 'muted' }, value));
     return h(
@@ -207,60 +284,23 @@ export function machineView(app: App, name: string): MachineView {
           t('ui.claude.version'),
           report ? report.claude_version || t('ui.claude.missing') : t('ui.claude.unknown'),
         ),
-        line(
-          t('ui.claude.login'),
-          report
-            ? t(report.logged_in ? 'ui.claude.logged_in' : 'ui.claude.logged_out')
-            : t('ui.claude.unknown'),
-        ),
-        h(
-          'div',
-          { class: 'pad stack-sm' },
-          h(
-            'fieldset',
-            { class: 'stack-sm' },
-            h('legend', {}, t('ui.claude.method')),
-            radio(
-              useToken && hasToken,
-              t('ui.claude.use_token'),
-              () => (useToken = true),
-              !hasToken,
-            ),
-            !hasToken &&
-              h(
-                'p',
-                { class: 'small muted' },
-                `${t('ui.claude.no_token')} `,
-                h('a', { href: '#/settings' }, t('ui.claude.add_token')),
-              ),
-            radio(
-              !(useToken && hasToken),
-              t('ui.claude.keep_login'),
-              () => (useToken = false),
-              false,
-            ),
-          ),
-          !(useToken && hasToken) &&
-            h(
-              'div',
-              { class: 'stack-sm', 'data-key': 'login-command' },
-              h('p', { class: 'small muted' }, t('ui.claude.login_command')),
-              h('code', { class: 'mono' }, `boxherd setup ${m.alias} --login`),
-            ),
-          h('p', { class: 'small muted' }, t('ui.claude.setup_hint')),
-          errorNotice(actions.setup.error),
-          setupStatus(),
-          h(
-            'div',
-            { 'data-key': 'setup' },
-            button(t('ui.claude.setup'), setUp, {
-              class: 'primary',
-              disabled: settingUp() || m.status === 'offline',
-            }),
-          ),
-        ),
+        line(t('ui.claude.login'), loginName(m)),
+        h('div', { class: 'pad stack-sm' }, signedIn(m) ? signOut(m) : signIn(m)),
       ),
     );
+  };
+
+  const askLogout = (login: Login) => {
+    asked = login;
+    show('logout');
+  };
+
+  const logOut = () => {
+    confirming = undefined;
+    void actions.logout.run(async () => {
+      await post(`${path}/logout`, { login: asked });
+      await load();
+    });
   };
 
   const edit = (d: Draft) =>
@@ -369,7 +409,7 @@ export function machineView(app: App, name: string): MachineView {
       ),
     );
 
-  const show = (what: 'remove' | 'forget' | undefined) => {
+  const show = (what: 'remove' | 'forget' | 'logout' | undefined) => {
     confirming = what;
     app.render();
   };
@@ -468,6 +508,7 @@ export function machineView(app: App, name: string): MachineView {
     },
     setAwake,
     ask: show,
+    askLogout,
     render: () => {
       const machine = data?.machines.find((m) => m.alias === name);
       return [
@@ -487,6 +528,15 @@ export function machineView(app: App, name: string): MachineView {
             t('ui.remove.body'),
             t('ui.remove.action', { name }),
             () => leave(false),
+            () => show(undefined),
+          ),
+        confirming === 'logout' &&
+          confirmDialog(
+            t('ui.claude.logout_confirm', { name }),
+            // Not knowing the login, warn of the wider effect.
+            t(asked === 'token' ? 'ui.claude.logout_token' : 'ui.claude.logout_own'),
+            t('ui.claude.logout'),
+            logOut,
             () => show(undefined),
           ),
         confirming === 'forget' &&

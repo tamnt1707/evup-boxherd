@@ -325,6 +325,33 @@ func (h *Host) Setup(ctx context.Context, alias string, useToken bool) (*client.
 	return &res, nil
 }
 
+// Logout signs a machine's Claude Code out of the login named: the shared
+// token, or the login of the user there.
+func (h *Host) Logout(ctx context.Context, alias, login string) (*client.LogoutResult, error) {
+	m, err := h.Store.Machine(alias)
+	if err != nil {
+		return nil, err
+	}
+	var res client.LogoutResult
+	if err := Call(ctx, m, "logout", client.LogoutParams{Login: login}, &res); err != nil {
+		return nil, err
+	}
+	audit("logout", alias, res.Removed)
+	err = h.Store.Update(m.ID, func(m *Machine) {
+		if m.Report == nil {
+			return
+		}
+		m.Report.LoggedIn, m.Report.Login = res.LoggedIn, ""
+		if res.LoggedIn {
+			m.Report.Login = core.LoginOwn
+		} else {
+			m.Report.Problem = "logged_out"
+		}
+		classify(m, nil)
+	})
+	return &res, err
+}
+
 // AddProject registers a directory on a machine after checking that it exists.
 func (h *Host) AddProject(ctx context.Context, alias, name, path string, allow []string) (*Project, error) {
 	if !core.ValidName(name) {

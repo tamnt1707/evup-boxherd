@@ -32,6 +32,7 @@ type fakeClient struct {
 	delay  time.Duration
 	during func(op string) // runs while the host waits for the answer
 	ends   string          // when set, a new job has already ended this way
+	old    bool            // an earlier release, without the newer operations
 }
 
 func (f *fakeClient) count(op string) int {
@@ -78,6 +79,16 @@ func (f *fakeClient) handle(req core.Request) (any, error) {
 			return nil, core.E("bad_dir", "path", p.Path, "detail", "not found")
 		}
 		return map[string]string{"path": p.Path}, nil
+	case "logout":
+		if f.old {
+			break
+		}
+		var in client.LogoutParams
+		if err := json.Unmarshal(req.Params, &in); err != nil {
+			return nil, err
+		}
+		f.status.LoggedIn, f.status.Problem, f.status.Login = false, "logged_out", ""
+		return client.LogoutResult{Removed: in.Login}, nil
 	case "setup":
 		f.status.LoggedIn, f.status.Problem = true, ""
 		f.status.ClaudeVersion, f.status.ClaudePath = "2.1.300", "/usr/local/bin/claude"

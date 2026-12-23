@@ -47,6 +47,7 @@ func (s *server) api() http.Handler {
 	handle("DELETE /api/machines/{alias}", s.deleteMachine)
 	handle("PUT /api/machines/{alias}/awake", s.putMachineAwake)
 	handle("POST /api/machines/{alias}/setup", s.postSetup)
+	handle("POST /api/machines/{alias}/logout", s.postLogout)
 	handle("POST /api/machines/{alias}/projects", s.postProject)
 	handle("DELETE /api/machines/{alias}/projects/{name}", s.deleteProject)
 	handle("GET /api/operations/{id}", s.getOperation)

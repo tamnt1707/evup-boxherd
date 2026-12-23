@@ -234,6 +234,34 @@ func TestTokenIsNeverReturned(t *testing.T) {
 }
 
 // hostWith sets up a host with one reachable and one unreachable machine.
+func TestLogout(t *testing.T) {
+	a, fake := hostWith(t)
+	a.waitStatus("gpu", "ready")
+	a.fails("POST", "/api/machines/gpu/logout", `{"login":"all"}`, 400, "bad_request")
+	a.fails("POST", "/api/machines/nope/logout", `{"login":"own"}`, 404, "unknown_machine")
+	a.fails("POST", "/api/machines/mini/logout", `{"login":"own"}`, 502, "offline")
+
+	var got client.LogoutResult
+	a.call("POST", "/api/machines/gpu/logout", `{"login":"own"}`, &got)
+	if got.Removed != "own" || got.LoggedIn || fake.count("logout") != 1 {
+		t.Fatalf("%+v", got)
+	}
+	// Seen at once, not at the next round of checks.
+	if m := a.machines()["gpu"]; m.Problem != "logged_out" || m.Report.LoggedIn {
+		t.Fatalf("%+v", m.Machine)
+	}
+}
+
+func TestLogoutOnAnOlderMachine(t *testing.T) {
+	a, fake := hostWith(t)
+	a.waitStatus("gpu", "ready")
+	fake.old = true
+	code, body := a.request("POST", "/api/machines/gpu/logout", `{"login":"own"}`, nil)
+	if code == 200 || !strings.Contains(body, `"unknown_op"`) || !strings.Contains(body, `"machine":"gpu"`) {
+		t.Fatalf("%d %s", code, body)
+	}
+}
+
 func hostWith(t *testing.T) (*api, *fakeClient) {
 	t.Helper()
 	a := newAPI(t)

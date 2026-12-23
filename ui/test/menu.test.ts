@@ -32,7 +32,7 @@ const machine = (alias: string, more: Partial<Machine> = {}): Machine => ({
     memory_gb: 16,
     claude_path: '',
     claude_version: '',
-    logged_in: true,
+    logged_in: false,
     awake: 'jobs',
     service: true,
     running: [],
@@ -426,5 +426,61 @@ describe('the menu', () => {
       window.innerHeight - 304,
     );
     size.mockRestore();
+  });
+});
+
+describe('a machine that is signed in', () => {
+  const signedIn = (login: 'token' | 'own', more: Partial<Machine> = {}) => {
+    const m = machine('a', more);
+    Object.assign(m.report ?? {}, { claude_version: '2.1.300', logged_in: true, login });
+    return m;
+  };
+  const open = async (m: Machine) => screen((app) => machinesView(app), [m]);
+  const claude = (root: HTMLElement) => root.querySelector('section[data-key="claude"]');
+  const buttons = (from: Element | null) =>
+    [...(from?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
+
+  it.each([
+    ['token', en['ui.claude.login_token']],
+    ['own', en['ui.claude.login_own']],
+  ] as const)('shows its %s login and offers only to log out', async (login, text) => {
+    const { root } = await open(signedIn(login));
+    expect(claude(root)?.textContent).toContain(text);
+    expect(claude(root)?.querySelectorAll('input[type="radio"]')).toHaveLength(0);
+    expect(buttons(claude(root))).toEqual(['Log out']);
+  });
+
+  it('offers to set up again once logged out', async () => {
+    const m = signedIn('own', { status: 'attention', problem: 'logged_out' });
+    Object.assign(m.report ?? {}, { logged_in: false, problem: 'logged_out', login: '' });
+    const { root } = await open(m);
+    expect(claude(root)?.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+    expect(buttons(claude(root))).toEqual(['Set up Claude Code']);
+  });
+
+  it.each([
+    ['token', 'The shared token is removed'],
+    ['own', 'outside Boxherd'],
+  ] as const)('says what logging out of its %s login does, then does it', async (login, says) => {
+    const { root, calls } = await open(signedIn(login));
+    rightClick(row('machine:a'));
+    expect(items().map((i) => i.textContent)).not.toContain('Set up Claude Code');
+    item('Log out').click();
+    const dialog = root.querySelector('dialog');
+    expect(dialog?.textContent).toContain(says);
+    expect(calls).toEqual([]);
+    dialog?.querySelector<HTMLButtonElement>('button.danger')?.click();
+    await settle();
+    expect(calls).toEqual([{ method: 'POST', path: '/api/machines/a/logout', body: { login } }]);
+  });
+
+  it('cannot log out while a job runs there', async () => {
+    const m = signedIn('token', { status: 'working' });
+    Object.assign(m.report ?? {}, { running: [{ name: 'j', started: '2026-01-01' }] });
+    const { root } = await open(m);
+    expect(claude(root)?.querySelector('button')?.disabled).toBe(true);
+    expect(claude(root)?.textContent).toContain(en['ui.claude.logout_busy']);
+    rightClick(row('machine:a'));
+    expect(disabled()).toContain('Log out');
   });
 });

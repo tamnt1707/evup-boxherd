@@ -127,6 +127,7 @@ understand the converted file.
 | `accept [--ttl 10m]` | Let new machines find this host, and approve them |
 | `join [<address>] [--alias x]`, `join --list` | Find a host on the network and join it |
 | `setup <alias> [--login]` | Install Claude Code; send the shared token, or log in on that machine |
+| `logout <alias> [--yes]` | Sign Claude Code out on a machine (see below) |
 | `leave [--yes]` | Disconnect this machine; works without the host |
 | `ls [--watch] [--interval 3s]` | Every machine's status, latency, CPU, RAM and current job |
 | `describe <alias> <text>`, `tag <alias> [tag…]` | Help yourself and agents choose a machine |
@@ -143,6 +144,12 @@ understand the converted file.
 | `version`, `help [command]` | |
 
 `boxherd agent`, `service` and `job-run` are run by Boxherd itself.
+
+`logout` removes the shared token from a machine. When the machine uses its own
+login instead, it runs `claude auth logout` there, which signs that user out of
+Claude Code outside Boxherd too. It asks first, and is refused while a job runs
+on that machine. After removing the shared token, a machine that also has its own
+login goes on using that one. It is not offered over MCP.
 
 Every operating system is also a tag (`@linux`, `@darwin`). A tag starts one job
 per machine, named `<name>-<alias>`.
@@ -345,6 +352,12 @@ boxherd ui                          # giao diện web
 Không cần lời mời: chạy `boxherd accept` trên máy chủ (hoặc bật **Cho máy mới
 tìm thấy máy này** trong giao diện), rồi chạy `boxherd join` trên máy mới (hoặc
 mở **Kết nối**). Hai máy hiện một mã 6 số; chỉ xác nhận khi hai mã giống nhau.
+
+Đăng xuất Claude Code trên một máy: `boxherd logout mini`. Lệnh gỡ token dùng
+chung; nếu máy đó dùng đăng nhập riêng thì chạy `claude auth logout` ở đó, tức
+là đăng xuất người dùng đó cả ngoài Boxherd. Lệnh hỏi lại trước khi làm và bị
+từ chối khi máy đó đang chạy công việc. Máy còn đăng nhập riêng sau khi gỡ token
+sẽ dùng đăng nhập đó.
 
 Thêm `--lang vi` để dùng tiếng Việt nếu hệ thống đang để tiếng Anh. Để ngắt một
 máy khách khỏi máy chủ, chạy `boxherd leave` ngay trên máy đó.

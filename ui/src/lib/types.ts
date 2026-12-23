@@ -58,6 +58,8 @@ export interface Report {
   claude_path: string;
   claude_version: string;
   logged_in: boolean;
+  /** How Claude Code is signed in; releases before logout do not say. */
+  login?: 'token' | 'own' | '';
   problem?: string;
   awake: AwakeMode;
   awake_error?: string;

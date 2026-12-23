@@ -136,6 +136,22 @@ watch=$(h 'timeout 4 boxherd ls --watch --interval 1s --json' || true)
 [ "$(printf '%s\n' "$watch" | wc -l)" -ge 2 ] || fail "watch: $watch"
 h 'boxherd awake mini jobs'
 
+step "logout removes the token, then signs the machine itself out"
+expect "$(h 'boxherd logout mini --json' || true)" confirm_required
+h 'boxherd run mini "SLEEP" --name busy --detach'
+expect "$(h 'boxherd logout mini --yes --json' || true)" logout_busy
+h 'boxherd stop busy' >/dev/null
+out=$(h 'boxherd logout mini --yes --json') || fail "logout: $out"
+expect "$out" '"removed": "token"'
+c 'test ! -e .boxherd/client-claude-token' || fail "the token stayed"
+c 'test ! -e .local/bin/logouts' || fail "the machine's own login was signed out"
+out=$(h 'boxherd logout mini --yes --json') || fail "logout of the own login: $out"
+expect "$out" '"removed": "own"'
+expect "$(c 'cat .local/bin/logouts')" logout
+expect "$(h 'boxherd ls')" "Needs attention"
+c 'rm .local/bin/logged-out'
+h 'boxherd setup mini' >/dev/null 2>&1 || fail "setup after logout"
+
 step "projects and a two-turn conversation"
 c 'mkdir -p code/app && cd code/app && git init -q && git config user.email e2e@example.invalid && git config user.name e2e && git commit -q --allow-empty -m init'
 h 'boxherd project add mini:app "~/code/app"'

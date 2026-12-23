@@ -9,6 +9,11 @@ case "$1" in
 	exit 0
 	;;
 auth)
+	if [ "$2" = logout ]; then
+		echo logout >>"$dir/logouts"
+		[ -e "$dir/stays-logged-in" ] || : >"$dir/logged-out"
+		exit 0
+	fi
 	if [ -e "$dir/logged-out" ]; then echo '{"loggedIn":false}'; else echo '{"loggedIn":true}'; fi
 	exit 0
 	;;

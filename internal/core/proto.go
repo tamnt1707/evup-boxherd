@@ -27,6 +27,7 @@ type MachineStatus struct {
 	ClaudePath    string    `json:"claude_path"`
 	ClaudeVersion string    `json:"claude_version"`
 	LoggedIn      bool      `json:"logged_in"`
+	Login         string    `json:"login,omitempty"`   // LoginToken, LoginOwn or "" when there is none
 	Problem       string    `json:"problem,omitempty"` // claude_missing, claude_old, claude_failing, logged_out
 	Awake         string    `json:"awake"`
 	AwakeError    string    `json:"awake_error,omitempty"`
@@ -34,6 +35,12 @@ type MachineStatus struct {
 	Running       []JobInfo `json:"running"`
 	Metrics       *Metrics  `json:"metrics,omitempty"`
 }
+
+// How Claude Code on a machine is signed in.
+const (
+	LoginToken = "token" // with the token the host shares
+	LoginOwn   = "own"   // with the login of the machine's user
+)
 
 // Metrics is a snapshot of a machine's load. A value that could not be read is zero.
 type Metrics struct {

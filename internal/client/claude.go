@@ -133,11 +133,16 @@ func forgetRejectedLogin() error {
 	return nil
 }
 
+func hasToken() bool {
+	b, err := os.ReadFile(tokenPath())
+	return err == nil && len(bytes.TrimSpace(b)) > 0
+}
+
 func loggedIn(claude string) bool {
 	if loginRejected() {
 		return false
 	}
-	if b, err := os.ReadFile(tokenPath()); err == nil && len(bytes.TrimSpace(b)) > 0 {
+	if hasToken() {
 		return true
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -172,6 +177,62 @@ func ClearToken() error {
 		return err
 	}
 	return nil
+}
+
+// LogoutParams names the login that whoever asked was told would be removed.
+type LogoutParams struct {
+	Login string `json:"login"` // core.LoginToken or core.LoginOwn
+}
+
+// LogoutResult reports what logout did.
+type LogoutResult struct {
+	Removed string `json:"removed"`
+	// LoggedIn says Claude still has a login: removing the shared token can
+	// uncover the machine's own one.
+	LoggedIn bool `json:"logged_in"`
+}
+
+// Logout signs Claude Code out. It removes the shared token or, only when that
+// was asked for, the login of this machine's user. It refuses while a job runs.
+func Logout(ctx context.Context, p LogoutParams) (*LogoutResult, error) {
+	if p.Login != core.LoginToken && p.Login != core.LoginOwn {
+		return nil, core.E("bad_request")
+	}
+	if jobs := runningJobs(); len(jobs) > 0 {
+		names := make([]string, len(jobs))
+		for i, j := range jobs {
+			names[i] = j.Name
+		}
+		return nil, core.E("logout_busy", "names", strings.Join(names, ", "))
+	}
+	claude := FindClaude()
+	if p.Login == core.LoginToken {
+		if err := ClearToken(); err != nil {
+			return nil, err
+		}
+	} else {
+		// The person agreed to sign out this user's Claude, not to something else.
+		if hasToken() {
+			return nil, core.E("login_changed")
+		}
+		if claude == "" {
+			return nil, core.E("claude_missing")
+		}
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if out, err := claudeCmd(ctx, claude, "auth", "logout").CombinedOutput(); err != nil {
+			return nil, core.E("logout_failed", "detail", tail(string(out), 400))
+		}
+	}
+	// A login that was rejected is gone now.
+	if err := forgetRejectedLogin(); err != nil {
+		return nil, err
+	}
+	res := &LogoutResult{Removed: p.Login, LoggedIn: claude != "" && loggedIn(claude)}
+	if p.Login == core.LoginOwn && res.LoggedIn {
+		return nil, core.E("still_logged_in")
+	}
+	return res, nil
 }
 
 // SetupResult reports what setup did.
