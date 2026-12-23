@@ -117,7 +117,7 @@ expect "$(h 'boxherd ls')" "Needs attention: Claude Code is missing"
 printf '%s\n' "$token" | h 'boxherd token set'
 out=$(h 'boxherd setup mini 2>&1') || fail "setup: $out"
 expect "$out" "Installed Claude Code"
-expect "$(c 'stat -c %a .boxherd/claude-token')" 600
+expect "$(c 'stat -c %a .boxherd/client-claude-token')" 600
 
 step "status, load and keep-awake"
 # No systemd here, so the service is started by hand.
@@ -194,7 +194,7 @@ h 'boxherd setup mini' >/dev/null 2>&1 || fail "setup again"
 step "rm cleans the client"
 h 'boxherd rm mini --yes'
 refute "$(c 'cat .ssh/authorized_keys')" boxherd:
-c 'test ! -e .boxherd/claude-token' || fail "the token stayed"
+c 'test ! -e .boxherd/client-claude-token' || fail "the token stayed"
 expect "$(h 'boxherd ls')" "No machines yet"
 
 step "leave works without the host"
@@ -206,5 +206,74 @@ c 'boxherd leave --yes'
 docker network connect --ip "$subnet.20" "$net" "$client"
 refute "$(c 'cat .ssh/authorized_keys')" boxherd:
 expect "$(h 'boxherd ls')" "Needs attention: key refused"
+h 'boxherd forget mini --yes'
+
+# as_old_client: rewrites the client's files as earlier versions stored them.
+as_old_client() {
+	c "printf '%s' '{\"role\":\"client\",\"host_id\":\"$upstream\",\"host_addr\":\"$subnet.10\",\"alias\":\"mini\"}' > .boxherd/config.json"
+}
+
+step "an old client is converted while a job runs"
+invite
+c "boxherd join $code --alias mini --yes" >/dev/null 2>&1 || fail "rejoin"
+expect "$(invite_result)" 'exit=0'
+h 'boxherd setup mini' >/dev/null 2>&1 || fail "setup"
+upstream=$(h 'sed -n "s/.*\"host_id\": \"\([^\"]*\)\".*/\1/p" .boxherd/config.json')
+c 'rm -f .local/bin/wake'
+h 'boxherd run mini "SLEEP" --name upgrade --detach'
+c 'mv .boxherd/client-claude-token .boxherd/claude-token'
+as_old_client
+expect "$(h 'boxherd ls')" "Working"
+expect "$(c 'cat .boxherd/config.json')" '"paired"'
+c 'test -s .boxherd/client-claude-token && test ! -e .boxherd/claude-token' || fail "the token was not moved"
+c 'touch .local/bin/wake'
+expect "$(h 'boxherd wait upgrade')" "woke up"
+h 'boxherd reply upgrade "still there?"' >/dev/null
+expect "$(c 'cat .local/bin/env')" "CLAUDE_CODE_OAUTH_TOKEN=$token"
+
+step "an interrupted conversion is finished"
+as_old_client # the token has its new name already
+expect "$(h 'boxherd ls')" "Ready"
+expect "$(c 'cat .boxherd/config.json')" '"paired"'
+c 'test -s .boxherd/client-claude-token' || fail "the token was lost"
+
+step "an old host config still works"
+h "printf '%s' '{\"role\":\"host\",\"host_id\":\"$upstream\"}' > .boxherd/config.json"
+expect "$(h 'boxherd ls')" mini
+h 'test -s .boxherd/claude-token' || fail "the host token moved"
+
+step "the client takes the host role too"
+own=sk-ant-oat01-own-host-token-0123456789
+out=$(c 'boxherd init 2>&1') || fail "init on the client: $out"
+expect "$out" "Whoever controls the host above"
+printf '%s\n' "$own" | c 'boxherd token set'
+expect "$(c 'boxherd ls')" "No machines yet"
+h 'boxherd run mini "which token?"' >/dev/null
+env=$(c 'cat .local/bin/env')
+expect "$env" "CLAUDE_CODE_OAUTH_TOKEN=$token"
+refute "$env" "$own"
+
+step "a machine cannot join its own invite"
+invite
+expect "$(h "boxherd join $code --yes --json" || true)" own_invite
+
+step "leaving keeps the host role"
+key=$(c 'cat .boxherd/id_ed25519.pub')
+c 'boxherd leave --yes' >/dev/null
+expect "$(c 'cat .boxherd/claude-token')" "$own"
+expect "$(c 'cat .boxherd/id_ed25519.pub')" "$key"
+c 'test ! -e .boxherd/client-claude-token' || fail "the client token stayed"
+expect "$(c 'boxherd ls')" "No machines yet"
+
+step "a host joins another host"
+h 'boxherd forget mini --yes'
+invite
+expect "$(c "boxherd join $code --alias mini --json" || true)" confirm_required
+out=$(c "boxherd join $code --alias mini --yes 2>&1") || fail "join on a host: $out"
+expect "$out" "Whoever controls the host above"
+expect "$(invite_result)" 'exit=0'
+expect "$(c 'cat .boxherd/claude-token')" "$own"
+h 'boxherd rm mini --yes'
+expect "$(c 'cat .boxherd/claude-token')" "$own"
 
 printf '\nPASS\n'

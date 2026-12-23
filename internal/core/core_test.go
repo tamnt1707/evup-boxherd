@@ -181,13 +181,13 @@ func TestErrorsAndRedaction(t *testing.T) {
 
 func TestConfig(t *testing.T) {
 	t.Setenv("BOXHERD_HOME", t.TempDir())
-	if c := LoadConfig(); c.Awake != "jobs" || c.Role != "" {
+	if c := LoadConfig(); c.Awake != "jobs" || c.IsHost() || c.IsClient() {
 		t.Errorf("default = %+v", c)
 	}
-	if err := (Config{Role: "host", Awake: "off"}).Save(); err != nil {
+	if err := (Config{HostID: "h-own", Awake: "off"}).Save(); err != nil {
 		t.Fatal(err)
 	}
-	if c := LoadConfig(); c.Role != "host" || c.Awake != "off" {
+	if c := LoadConfig(); !c.IsHost() || c.Awake != "off" {
 		t.Errorf("loaded = %+v", c)
 	}
 }

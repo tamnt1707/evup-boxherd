@@ -21,6 +21,8 @@ The problem: the owner has several machines, and setting up SSH, installing Clau
 **Asked for by the owner**
 
 - One app, installed the same way on every machine. The user picks the role: host or client.
+  A machine may hold both roles at once, with one host above it (decided 2026-12-23,
+  `docs/superpowers/plans/2026-12-23-dual-role.md`).
 - Runs on macOS and Linux, with a management UI.
 - UI in English and Vietnamese.
 - Light and dark themes.

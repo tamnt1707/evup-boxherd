@@ -38,7 +38,7 @@ type clientView struct {
 
 func (s *server) getClient(r *http.Request) (any, error) {
 	cfg := core.LoadConfig()
-	v := clientView{Paired: cfg.Role == "client", Alias: cfg.Alias, HostAddr: cfg.Host, AwakeMode: cfg.Awake}
+	v := clientView{Paired: cfg.IsClient(), Alias: cfg.Pairing().Alias, HostAddr: cfg.Pairing().Host, AwakeMode: cfg.Awake}
 	if !v.Paired {
 		return v, nil
 	}
@@ -62,7 +62,7 @@ func (s *server) putClientAwake(r *http.Request) (any, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if core.LoadConfig().Role != "client" {
+	if !core.LoadConfig().IsClient() {
 		return nil, core.E("not_paired")
 	}
 	defer s.status.clear()
@@ -72,7 +72,7 @@ func (s *server) putClientAwake(r *http.Request) (any, error) {
 func (s *server) postLeave(*http.Request) (any, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if core.LoadConfig().Role != "client" {
+	if !core.LoadConfig().IsClient() {
 		return nil, core.E("not_paired")
 	}
 	defer s.status.clear()
@@ -102,8 +102,8 @@ func (s *server) postJoinPlan(r *http.Request) (any, error) {
 	if time.Now().After(expires) {
 		return nil, core.E("invite_expired")
 	}
-	if core.LoadConfig().Role == "host" {
-		return nil, core.E("is_host")
+	if client.OwnInvite(invite) {
+		return nil, core.E("own_invite")
 	}
 	command, err := s.sys.sshCommand()
 	if err != nil {
@@ -148,8 +148,12 @@ func (s *server) postJoin(r *http.Request) (any, error) {
 	if in.Alias != "" && !core.ValidName(in.Alias) {
 		return nil, core.E("bad_name", "name", in.Alias)
 	}
-	if _, err := core.ParseInvite(in.Invite); err != nil {
+	invite, err := core.ParseInvite(in.Invite)
+	if err != nil {
 		return nil, err
+	}
+	if client.OwnInvite(invite) {
+		return nil, core.E("own_invite")
 	}
 	command, err := s.sys.sshCommand()
 	if err != nil {

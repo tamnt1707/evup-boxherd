@@ -37,9 +37,9 @@ func TestDemo(t *testing.T) {
 	cfg := core.Config{Awake: "jobs"}
 	switch role {
 	case "host":
-		cfg.Role, cfg.HostID = "host", "h-demo"
+		cfg.HostID = "h-demo"
 	case "paired":
-		cfg.Role, cfg.HostID, cfg.Host, cfg.Alias = "client", "h-demo", "100.101.12.7", "mini"
+		cfg.Paired = &core.Pairing{HostID: "h-demo", Host: "100.101.12.7", Alias: "mini"}
 	}
 	if err := cfg.Save(); err != nil {
 		t.Fatal(err)

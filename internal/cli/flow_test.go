@@ -159,7 +159,7 @@ func TestLifecycle(t *testing.T) {
 		t.Fatalf("token set: %s", stderr)
 	}
 	ok(t, "setup", "mini")
-	if got := c.Read(".boxherd", "claude-token"); got != token+"\n" {
+	if got := c.Read(".boxherd", "client-claude-token"); got != token+"\n" {
 		t.Errorf("client token = %q", got)
 	}
 	ok(t, "awake", "mini", "off")
@@ -252,7 +252,7 @@ func TestLifecycle(t *testing.T) {
 	if got := c.Read(".ssh", "authorized_keys"); strings.Contains(got, "boxherd:") || !strings.Contains(got, "me@laptop") {
 		t.Errorf("authorized_keys after rm:\n%s", got)
 	}
-	if c.Read(".boxherd", "claude-token") != "" {
+	if c.Read(".boxherd", "client-claude-token") != "" {
 		t.Error("the token stayed on the removed machine")
 	}
 	if len(machines(t)) != 0 {
@@ -406,7 +406,7 @@ func TestSetupProblems(t *testing.T) {
 	if _, _, code := boxherd(t, "", "setup", "mini"); code != 6 {
 		t.Errorf("setup with a rejected token: exit %d, want 6", code)
 	}
-	if c.Read(".boxherd", "claude-token") != "" {
+	if c.Read(".boxherd", "client-claude-token") != "" {
 		t.Error("a rejected token was kept")
 	}
 
@@ -529,7 +529,7 @@ func TestClientSide(t *testing.T) {
 	if list := machines(t); list[0].Report.Awake != "always" {
 		t.Errorf("awake = %q", list[0].Report.Awake)
 	}
-	for args, want := range map[string]int{"leave": 1, "init": 1, "awake maybe": 1, "invite": 1} {
+	for args, want := range map[string]int{"leave": 1, "awake maybe": 1, "invite": 1, "token status": 1} {
 		if _, _, code := c.Boxherd(strings.Fields(args)...); code != want {
 			t.Errorf("client %s: exit %d, want %d", args, code, want)
 		}
@@ -559,7 +559,7 @@ func TestSetupWithLoginOnTheMachine(t *testing.T) {
 	if !strings.HasPrefix(command, "ssh -F ") || !strings.HasSuffix(command, "-t mini '"+filepath.Join(c.Bin, "claude")+"' auth login") {
 		t.Errorf("ran %q", command)
 	}
-	if c.Read(".boxherd", "claude-token") != "" {
+	if c.Read(".boxherd", "client-claude-token") != "" {
 		t.Error("the shared token would override the machine's own login")
 	}
 }

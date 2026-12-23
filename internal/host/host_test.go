@@ -61,14 +61,19 @@ func TestRoles(t *testing.T) {
 			t.Errorf("%s: %v %v", f, st.Mode(), err)
 		}
 	}
-	if err := (core.Config{Role: "client"}).Save(); err != nil {
+	pairing := &core.Pairing{HostID: "h-up", Host: "100.64.0.1", Alias: "mini"}
+	if err := (core.Config{Paired: pairing}).Save(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Open(); code(err) != "not_host" {
 		t.Errorf("Open on a client: %v", err)
 	}
-	if err := Init(); code(err) != "is_client" {
-		t.Errorf("Init on a client: %v", err)
+	// A client may take the host role too, and stays a client.
+	if err := Init(); err != nil {
+		t.Fatalf("Init on a client: %v", err)
+	}
+	if cfg := core.LoadConfig(); !cfg.IsHost() || !cfg.IsClient() || *cfg.Paired != *pairing {
+		t.Errorf("config = %+v", cfg)
 	}
 }
 

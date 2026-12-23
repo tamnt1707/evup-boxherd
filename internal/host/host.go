@@ -20,17 +20,14 @@ type Host struct{ Store *Store }
 
 var itoa = strconv.Itoa
 
-// Init makes this machine the host.
+// Init makes this machine a host. It may be the client of another one.
 func Init() error {
-	cfg := core.LoadConfig()
-	if cfg.Role == "client" {
-		return core.E("is_client")
-	}
 	if _, err := signer(); err != nil {
 		return err
 	}
-	if cfg.Role == "" {
-		cfg.Role, cfg.HostID = "host", "h-"+core.RandomHex(6)
+	cfg := core.LoadConfig()
+	if !cfg.IsHost() {
+		cfg.HostID = "h-" + core.RandomHex(6)
 		return cfg.Save()
 	}
 	return nil
@@ -38,7 +35,7 @@ func Init() error {
 
 // Open returns the host, failing when this machine is not one.
 func Open() (*Host, error) {
-	if core.LoadConfig().Role != "host" {
+	if !core.LoadConfig().IsHost() {
 		return nil, core.E("not_host")
 	}
 	s, err := OpenStore()

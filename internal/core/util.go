@@ -139,27 +139,3 @@ func IsAuthFailure(s string) bool { return authFailRE.MatchString(s) }
 
 // Redact removes Claude credentials from text bound for logs or screens.
 func Redact(s string) string { return secretRE.ReplaceAllString(s, "[redacted]") }
-
-// Config is the per-machine settings file.
-type Config struct {
-	Role   string `json:"role"` // "", "host" or "client"
-	Lang   string `json:"lang,omitempty"`
-	Theme  string `json:"theme,omitempty"`
-	HostID string `json:"host_id,omitempty"` // client: the paired host. host: itself.
-	Host   string `json:"host_addr,omitempty"`
-	Alias  string `json:"alias,omitempty"`
-	Awake  string `json:"awake,omitempty"`
-}
-
-// LoadConfig reads config.json; a missing file gives the zero config.
-func LoadConfig() Config {
-	var c Config
-	_ = ReadJSON(Path("config.json"), &c)
-	if c.Awake == "" {
-		c.Awake = "jobs"
-	}
-	return c
-}
-
-// Save writes config.json.
-func (c Config) Save() error { return WriteJSON(Path("config.json"), c) }

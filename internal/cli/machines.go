@@ -21,11 +21,15 @@ func withHost(body func(h *host.Host) error) error {
 
 func cmdInit(a *app, _ *flag.FlagSet) func([]string) error {
 	return func([]string) error {
+		before := core.LoadConfig()
 		if err := host.Init(); err != nil {
 			return err
 		}
+		if before.IsClient() && !before.IsHost() {
+			a.warnDual()
+		}
 		cfg := core.LoadConfig()
-		return a.emit(map[string]string{"role": cfg.Role, "host_id": cfg.HostID}, func() {
+		return a.emit(map[string]string{"role": "host", "host_id": cfg.HostID}, func() {
 			a.printf("%s", a.p.T("cli.init.done", "id", cfg.HostID))
 			a.next(a.p.T("cli.init.next"))
 		})
@@ -239,7 +243,7 @@ func cmdAwake(a *app, _ *flag.FlagSet) func([]string) error {
 			})
 		}
 		if len(args) == 1 {
-			if core.LoadConfig().Role != "client" {
+			if !core.LoadConfig().IsClient() {
 				return core.E("not_paired")
 			}
 			if err := client.SetAwake(mode); err != nil {
@@ -359,7 +363,7 @@ func (a *app) askToken() error {
 
 func cmdToken(a *app, _ *flag.FlagSet) func([]string) error {
 	return func(args []string) error {
-		if core.LoadConfig().Role != "host" {
+		if !core.LoadConfig().IsHost() {
 			return core.E("not_host")
 		}
 		key := ""

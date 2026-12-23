@@ -19,7 +19,7 @@ import (
 // MinClaude is the first Claude Code release with --permission-prompts.
 const MinClaude = "2.1.259"
 
-func tokenPath() string      { return core.Path("claude-token") }
+func tokenPath() string      { return core.ClientTokenPath() }
 func claudePathFile() string { return core.Path("claude-path") }
 
 // FindClaude returns the absolute path of claude, or "". Non-interactive SSH

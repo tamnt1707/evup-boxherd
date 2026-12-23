@@ -99,7 +99,7 @@ func TestJoinCancelledWhileWaitingForTheHost(t *testing.T) {
 	if b, _ := os.ReadFile(core.AuthorizedKeysPath()); len(b) != 0 {
 		t.Errorf("the host's key stayed: %s", b)
 	}
-	if cfg := core.LoadConfig(); cfg.Role != "" || cfg.HostID != "" {
+	if cfg := core.LoadConfig(); cfg.IsClient() || cfg.IsHost() {
 		t.Errorf("config = %+v", cfg)
 	}
 }
@@ -125,10 +125,10 @@ func TestJoinKeepsSettingsChangedMeanwhile(t *testing.T) {
 		if cfg.Lang != "vi" || cfg.Theme != "dark" || cfg.Awake != "off" {
 			t.Errorf("accept=%v: settings were overwritten: %+v", accept, cfg)
 		}
-		if accept && (err != nil || res.Alias != "mini-2" || cfg.Alias != "mini-2" || cfg.Role != "client") {
+		if accept && (err != nil || res.Alias != "mini-2" || cfg.Pairing().Alias != "mini-2" || !cfg.IsClient()) {
 			t.Errorf("join: %+v %+v %v", res, cfg, err)
 		}
-		if !accept && (err == nil || cfg.Role != "") {
+		if !accept && (err == nil || cfg.IsClient()) {
 			t.Errorf("cancelled join: %+v %v", cfg, err)
 		}
 	}

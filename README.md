@@ -1,9 +1,9 @@
 # Boxherd
 
 Manage your own macOS and Linux machines from one **host**, and hand work to
-Claude Code on the others (**clients**). One binary does both. All control goes
-from the host to a client over SSH, on your [Tailscale](https://tailscale.com)
-network. The client opens no control port.
+Claude Code on the others (**clients**). One binary does both, and a machine may
+hold both roles. All control goes from the host to a client over SSH, on your
+[Tailscale](https://tailscale.com) network. The client opens no control port.
 
 [Bắt đầu nhanh bằng tiếng Việt](#bắt-đầu-nhanh)
 
@@ -46,11 +46,27 @@ boxherd reply fix "now update the changelog"
 
 `boxherd ui` opens the same controls in a browser, on `127.0.0.1` only.
 
+## Both roles on one machine
+
+A machine may manage others and, at the same time, be managed by **one** host:
+run `boxherd init` on a client, or `boxherd join` on a host. A machine cannot
+join its own invite. The two roles keep separate Claude tokens (`claude-token`
+is the one you share as a host, `client-claude-token` the one received from the
+host above), and `leave` removes only the client side. There is no command to
+give up the host role.
+
+Whoever controls the host above such a machine can run commands on it, and from
+it on the machines it manages.
+
+Configurations written by earlier versions are converted when first read. Quit
+any older `boxherd ui` or Boxherd app first: an older program does not
+understand the converted file.
+
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `init` | Make this machine the host |
+| `init` | Make this machine a host |
 | `invite [--ttl 10m]` | Create a single-use invite and wait for a machine |
 | `join <invite> [--alias x] [--yes]` | Pair this machine with a host |
 | `setup <alias> [--login]` | Install Claude Code; send the shared token, or log in on that machine |
@@ -131,7 +147,8 @@ missing in one language.
 ## Security
 
 - Only join a host you control: it runs commands as your user. A compromised
-  host means every client is compromised.
+  host means every client is compromised, and every machine managed by a client
+  that is also a host.
 - `rm` reports success only when the machine confirms the cleanup. If it
   refuses the host's key, run `boxherd leave` there and `boxherd forget` here.
 - A machine cannot take an alias that is already a `Host` in your
@@ -211,3 +228,8 @@ boxherd ui                          # giao diện web
 
 Thêm `--lang vi` để dùng tiếng Việt nếu hệ thống đang để tiếng Anh. Để ngắt một
 máy khách khỏi máy chủ, chạy `boxherd leave` ngay trên máy đó.
+
+Một máy có thể vừa là máy chủ, vừa là máy khách của **một** máy chủ khác (chạy
+`boxherd init` trên máy khách, hoặc `boxherd join` trên máy chủ). Khi đó ai kiểm
+soát máy chủ ở trên sẽ chạy được lệnh trên máy này, và từ đây trên các máy bạn
+đang quản lý.

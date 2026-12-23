@@ -78,7 +78,7 @@ func dispatch(ctx context.Context, req core.Request) (any, error) {
 			return nil, err
 		}
 	}
-	if core.LoadConfig().Role != "client" {
+	if !core.LoadConfig().IsClient() {
 		return nil, core.E("not_paired")
 	}
 	switch req.Op {

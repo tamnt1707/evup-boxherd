@@ -205,7 +205,7 @@ func TestServe(t *testing.T) {
 	if res := ask(`{"op":"status"}`); res.OK || res.Error.Code != "not_paired" {
 		t.Errorf("unpaired: %+v", res)
 	}
-	if err := (core.Config{Role: "client"}).Save(); err != nil {
+	if err := (core.Config{Paired: &core.Pairing{HostID: "h-test"}}).Save(); err != nil {
 		t.Fatal(err)
 	}
 	for request, want := range map[string]string{

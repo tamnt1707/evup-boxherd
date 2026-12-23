@@ -153,11 +153,18 @@ type stateView struct {
 func (s *server) getState(*http.Request) (any, error) {
 	cfg := core.LoadConfig()
 	name, _ := os.Hostname()
+	role := ""
+	switch {
+	case cfg.IsHost():
+		role = "host"
+	case cfg.IsClient():
+		role = "client"
+	}
 	v := stateView{
-		Role: cfg.Role, Lang: cfg.Lang, SystemLang: s.systemLang, Theme: theme(cfg.Theme),
-		HasToken: cfg.Role == "host" && host.Token() != "",
+		Role: role, Lang: cfg.Lang, SystemLang: s.systemLang, Theme: theme(cfg.Theme),
+		HasToken: cfg.IsHost() && host.Token() != "",
 		Hostname: name, Platform: runtime.GOOS, Version: core.Version,
-		Alias: cfg.Alias, HostAddr: cfg.Host,
+		Alias: cfg.Pairing().Alias, HostAddr: cfg.Pairing().Host,
 	}
 	if u, err := user.Current(); err == nil {
 		v.User = u.Username

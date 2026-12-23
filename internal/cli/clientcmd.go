@@ -26,11 +26,14 @@ func cmdJoin(a *app, f *flag.FlagSet) func([]string) error {
 		if time.Now().Unix() > invite.Expires {
 			return core.E("invite_expired")
 		}
-		if core.LoadConfig().Role == "host" {
-			return core.E("is_host")
+		if client.OwnInvite(invite) {
+			return core.E("own_invite")
 		}
 		if err := a.announceJoin(invite); err != nil {
 			return err
+		}
+		if core.LoadConfig().IsHost() {
+			a.warnDual()
 		}
 		if err := a.confirm(a.p.T("cli.join.confirm"), *yes); err != nil {
 			return err
@@ -90,6 +93,12 @@ func (a *app) announceJoin(invite core.Invite) error {
 	return nil
 }
 
+// warnDual says what holding both roles gives the host above. It goes to
+// stderr, also with --json.
+func (a *app) warnDual() {
+	a.errorf("%s", a.style(a.ErrTTY, yellow, a.p.T("cli.dual.warn")))
+}
+
 // elevate runs command as administrator. sudo asks for the password itself.
 func (a *app) elevate(ctx context.Context, command string) error {
 	args := []string{"sh", "-c", command}
@@ -104,7 +113,7 @@ func (a *app) elevate(ctx context.Context, command string) error {
 func cmdLeave(a *app, f *flag.FlagSet) func([]string) error {
 	yes := f.Bool("yes", false, a.p.T("cli.flag.yes"))
 	return func([]string) error {
-		if core.LoadConfig().Role != "client" {
+		if !core.LoadConfig().IsClient() {
 			return core.E("not_paired")
 		}
 		if err := a.confirm(a.p.T("cli.leave.confirm"), *yes); err != nil {

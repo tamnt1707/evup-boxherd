@@ -33,7 +33,7 @@ func fakeSystem() system {
 		},
 		leave: func() error {
 			c := core.LoadConfig()
-			c.Role = ""
+			c.Paired = nil
 			return c.Save()
 		},
 		clientStatus: func(context.Context) *core.MachineStatus {
@@ -426,7 +426,7 @@ func TestJoinAndLeave(t *testing.T) {
 	a.call("DELETE", "/api/join", "", nil)
 
 	a.fails("POST", "/api/client/leave", "", 400, "not_paired")
-	if err := (core.Config{Role: "client", Host: "100.64.0.1", Alias: "mini"}).Save(); err != nil {
+	if err := (core.Config{Paired: &core.Pairing{HostID: "h-up", Host: "100.64.0.1", Alias: "mini"}}).Save(); err != nil {
 		t.Fatal(err)
 	}
 	a.call("PUT", "/api/client/awake", `{"mode":"always"}`, nil)

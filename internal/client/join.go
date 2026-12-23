@@ -150,17 +150,23 @@ func authorizedLine(h core.HostHello) (string, error) {
 		strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k))) + " boxherd:" + h.HostID, nil
 }
 
-// pairing is the part of the configuration that joining and leaving own. The
+// savePairing writes the pairing over the configuration as it is now: the
 // rest, such as the language, can change while a join is under way.
-type pairing struct{ role, hostID, host, alias string }
-
-func pairingOf(c core.Config) pairing { return pairing{c.Role, c.HostID, c.Host, c.Alias} }
-
-// savePairing writes the pairing fields over the configuration as it is now.
-func savePairing(p pairing) error {
+func savePairing(p *core.Pairing) error {
 	c := core.LoadConfig()
-	c.Role, c.HostID, c.Host, c.Alias = p.role, p.hostID, p.host, p.alias
+	c.Paired = p
 	return c.Save()
+}
+
+// OwnInvite reports whether this machine made the invite: it names the key of
+// the machine that did.
+func OwnInvite(inv core.Invite) bool {
+	b, err := os.ReadFile(core.Path("id_ed25519"))
+	if err != nil {
+		return false
+	}
+	key, err := ssh.ParsePrivateKey(b)
+	return err == nil && ssh.FingerprintSHA256(key.PublicKey()) == inv.Fingerprint
 }
 
 // Join pairs this machine with the host that made the invite. Nothing on the
@@ -183,10 +189,10 @@ func Join(ctx context.Context, o JoinOptions) (result *JoinResult, err error) {
 	if o.Stage == nil {
 		o.Stage = func(string) {}
 	}
-	cfg := core.LoadConfig()
-	if cfg.Role == "host" {
-		return nil, core.E("is_host")
+	if OwnInvite(inv) {
+		return nil, core.E("own_invite")
 	}
+	cfg := core.LoadConfig()
 	if o.Alias == "" {
 		name, _ := os.Hostname()
 		name, _, _ = strings.Cut(name, ".")
@@ -234,8 +240,8 @@ func Join(ctx context.Context, o JoinOptions) (result *JoinResult, err error) {
 	if err != nil || ssh.FingerprintSHA256(pub) != inv.Fingerprint || !core.ValidName(host.HostID) {
 		return nil, core.E("bad_pairing")
 	}
-	if cfg.Role == "client" && cfg.HostID != host.HostID {
-		return nil, core.E("already_paired", "host", cfg.Host)
+	if cfg.IsClient() && cfg.Paired.HostID != host.HostID {
+		return nil, core.E("already_paired", "host", cfg.Paired.Host)
 	}
 	line, err := authorizedLine(host)
 	if err != nil {
@@ -252,13 +258,13 @@ func Join(ctx context.Context, o JoinOptions) (result *JoinResult, err error) {
 	if err := core.SetAuthorizedKey(core.AuthorizedKeysPath(), "boxherd:"+host.HostID, line); err != nil {
 		return nil, err
 	}
-	previous := pairingOf(cfg)
-	current := pairing{"client", host.HostID, hostAddr, o.Alias}
-	if err := savePairing(current); err != nil {
+	previous := cfg.Paired
+	current := core.Pairing{HostID: host.HostID, Host: hostAddr, Alias: o.Alias}
+	if err := savePairing(&current); err != nil {
 		return nil, err
 	}
 	undo := func() {
-		if previous.role != "client" { // an earlier pairing with this host keeps its key
+		if previous == nil { // an earlier pairing with this host keeps its key
 			_ = core.SetAuthorizedKey(core.AuthorizedKeysPath(), "boxherd:"+host.HostID, "")
 		}
 		_ = savePairing(previous)
@@ -295,8 +301,8 @@ func Join(ctx context.Context, o JoinOptions) (result *JoinResult, err error) {
 		undo()
 		return nil, res.Error
 	}
-	current.alias = res.Alias
-	if err := savePairing(current); err != nil {
+	current.Alias = res.Alias
+	if err := savePairing(&current); err != nil {
 		return nil, err
 	}
 
@@ -314,17 +320,18 @@ func Join(ctx context.Context, o JoinOptions) (result *JoinResult, err error) {
 	return out, nil
 }
 
-// Leave removes the host's key, the Claude token and the background service.
-// It works without the host.
+// Leave removes the host's key, the token received from it and the background
+// service. It works without the host, and leaves alone what this machine holds
+// as a host itself.
 func Leave() error {
 	cfg := core.LoadConfig()
-	if cfg.Role != "client" {
+	if !cfg.IsClient() {
 		return core.E("not_paired")
 	}
 	for _, j := range runningJobs() {
 		_, _ = StopJob(j.Name)
 	}
-	if err := core.SetAuthorizedKey(core.AuthorizedKeysPath(), "boxherd:"+cfg.HostID, ""); err != nil {
+	if err := core.SetAuthorizedKey(core.AuthorizedKeysPath(), "boxherd:"+cfg.Paired.HostID, ""); err != nil {
 		return err
 	}
 	if err := ClearToken(); err != nil {
@@ -334,5 +341,5 @@ func Leave() error {
 	if err := forgetRejectedLogin(); err != nil {
 		return err
 	}
-	return savePairing(pairing{})
+	return savePairing(nil)
 }

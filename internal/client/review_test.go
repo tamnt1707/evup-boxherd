@@ -56,7 +56,7 @@ auth) echo '{"loggedIn":true}' ;;
    *) echo '{"type":"result","is_error":true,"result":"API Error: 401 authentication_error"}' ;;
    esac ;;
 esac`})
-	if err := (core.Config{Role: "client", Awake: "off"}).Save(); err != nil {
+	if err := (core.Config{Paired: &core.Pairing{HostID: "h-test"}, Awake: "off"}).Save(); err != nil {
 		t.Fatal(err)
 	}
 	if err := core.WriteFile(tokenPath(), []byte("revoked\n"), 0o600); err != nil {
