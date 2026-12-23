@@ -276,4 +276,49 @@ expect "$(c 'cat .boxherd/claude-token')" "$own"
 h 'boxherd rm mini --yes'
 expect "$(c 'cat .boxherd/claude-token')" "$own"
 
+step "a host is found on the network and both sides compare a code"
+# No invite and no Tailscale: broadcast discovery and pairing over the Docker
+# network. script gives each side the terminal the comparison needs, and what is
+# typed comes from a file that grows.
+c 'boxherd leave --yes' >/dev/null 2>&1 || true
+# on_terminal <container> <user> <name> <command>
+on_terminal() {
+	docker exec -d -u "$2" -w "/home/$2" -e "HOME=/home/$2" -e NO_COLOR=1 "$1" \
+		sh -c "rm -f $3.in; : > $3.in; tail -f $3.in | script -qfec '$4' /dev/null > $3.out 2>&1"
+}
+# seen <machine function> <file> <text>
+seen() {
+	for _ in $(seq 100); do
+		$1 "grep -qF '$3' $2" 2>/dev/null && return
+		sleep 0.2
+	done
+	fail "no \"$3\" in $2: $($1 "cat $2")"
+}
+# The host is not asked to use BOXHERD_ADDRS, so it has only the local network.
+on_terminal "$host" owner accept "boxherd accept"
+seen h accept.out "can be found"
+out=$(c 'boxherd join --list --json')
+expect "$out" '"name": "hostbox"'
+expect "$out" "\"addr\": \"$subnet.10\""
+on_terminal "$client" dev join "boxherd join --alias found"
+seen c join.out "Number, or the host"
+c 'echo 1 >> join.in'
+seen c join.out "Join it?"
+seen h accept.out "Approve it?"
+mine=$(c 'sed -n "s/.*Code: \([0-9]* [0-9]*\).*/\1/p" join.out')
+[ -n "$mine" ] || fail "no code on the client: $(c 'cat join.out')"
+expect "$(h 'cat accept.out')" "Code: $mine"
+refute "$(c 'cat .ssh/authorized_keys')" boxherd:
+h 'echo y >> accept.in'
+sleep 1
+refute "$(c 'cat .ssh/authorized_keys')" boxherd:
+c 'echo y >> join.in'
+seen c join.out 'Paired as "found"'
+seen h accept.out "found joined"
+expect "$(c 'cat .ssh/authorized_keys')" "from=\"$subnet.0/24\",restrict,pty ssh-ed25519"
+expect "$(h 'boxherd ls --json')" "\"addr\": \"$subnet.20\""
+expect "$(h 'ssh found whoami')" dev
+refute "$(c 'boxherd join --list --json')" hostbox # nothing listens any more
+h 'boxherd rm found --yes'
+
 printf '\nPASS\n'

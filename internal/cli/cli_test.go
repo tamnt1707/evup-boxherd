@@ -122,7 +122,7 @@ func TestTranslationsAreComplete(t *testing.T) {
 		need("cli.group.", groups...)
 		need("cli.status.", "ready", "working", "attention", "offline")
 		need("cli.state.", core.Running, core.Done, core.Failed, core.Stopped, core.Lost)
-		need("cli.stage.", "connecting", "enabling_ssh", "manual_ssh", "verifying", "service")
+		need("cli.stage.", "connecting", "waiting_approval", "enabling_ssh", "manual_ssh", "verifying", "service")
 		need("cli.awake.", "off", "jobs", "always")
 		need("cli.problem.", "claude_missing", "claude_old", "claude_failing", "logged_out",
 			"access_denied", "host_key_changed", "agent_failed", "not_paired", "internal")

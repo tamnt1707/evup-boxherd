@@ -25,6 +25,9 @@ func newHost(t *testing.T) *Host {
 	t.Setenv("HOME", home)
 	t.Setenv("BOXHERD_HOME", filepath.Join(home, ".boxherd"))
 	t.Setenv("BOXHERD_ADDRS", "127.0.0.1")
+	t.Setenv("BOXHERD_LAN", "")
+	t.Setenv("BOXHERD_PEERS", "")
+	t.Setenv("BOXHERD_DISCOVERY_PORT", "0")
 	if err := Init(); err != nil {
 		t.Fatal(err)
 	}
@@ -335,14 +338,14 @@ func TestAcceptValidatesTheClient(t *testing.T) {
 		hello := good
 		change(&hello)
 		body, _ := json.Marshal(hello)
-		if _, err := h.accept(context.Background(), "127.0.0.1", body); code(err) != "bad_pairing" {
+		if _, err := h.accept(context.Background(), body, func(core.ClientHello) string { return "127.0.0.1" }); code(err) != "bad_pairing" {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 	hello := good
 	hello.OS = "windows"
 	body, _ := json.Marshal(hello)
-	if _, err := h.accept(context.Background(), "127.0.0.1", body); code(err) != "unsupported_os" {
+	if _, err := h.accept(context.Background(), body, func(core.ClientHello) string { return "127.0.0.1" }); code(err) != "unsupported_os" {
 		t.Errorf("windows: %v", err)
 	}
 }

@@ -29,6 +29,9 @@ import (
 // actAsBoxherd makes a copy of the test binary run the CLI.
 const actAsBoxherd = "BOXHERD_TEST_AS_BOXHERD"
 
+// asTerminal makes that copy behave as if a person typed its input.
+const asTerminal = "BOXHERD_TEST_AS_TERMINAL"
+
 //go:embed fakeclaude.sh
 var fakeClaude []byte
 
@@ -36,7 +39,11 @@ var fakeClaude []byte
 // real home directory from any test that forgets to set its own.
 func Main(m *testing.M) {
 	if os.Getenv(actAsBoxherd) == "1" {
-		os.Exit(cli.Run(context.Background(), os.Args[1:], cli.System()))
+		stdio := cli.System()
+		if os.Getenv(asTerminal) == "1" {
+			stdio.InTTY = true
+		}
+		os.Exit(cli.Run(context.Background(), os.Args[1:], stdio))
 	}
 	dir, err := os.MkdirTemp("", "boxherd-test")
 	if err != nil {
@@ -54,15 +61,19 @@ func Main(m *testing.M) {
 
 func safeEnv(home string) map[string]string {
 	return map[string]string{
-		"HOME":                 home,
-		"BOXHERD_HOME":         filepath.Join(home, ".boxherd"),
-		"BOXHERD_NO_SERVICE":   "1",
-		"BOXHERD_ADDRS":        "127.0.0.1",
-		"BOXHERD_LANG":         "en",
-		"LANG":                 "en_US.UTF-8",
-		"LC_ALL":               "",
-		"ANTHROPIC_API_KEY":    "",
-		"ANTHROPIC_AUTH_TOKEN": "",
+		"HOME":               home,
+		"BOXHERD_HOME":       filepath.Join(home, ".boxherd"),
+		"BOXHERD_NO_SERVICE": "1",
+		"BOXHERD_ADDRS":      "127.0.0.1",
+		// Discovery stays on this machine.
+		"BOXHERD_LAN":            "",
+		"BOXHERD_PEERS":          "",
+		"BOXHERD_DISCOVERY_PORT": "0",
+		"BOXHERD_LANG":           "en",
+		"LANG":                   "en_US.UTF-8",
+		"LC_ALL":                 "",
+		"ANTHROPIC_API_KEY":      "",
+		"ANTHROPIC_AUTH_TOKEN":   "",
 	}
 }
 
@@ -220,6 +231,18 @@ func (c *Client) Env() []string {
 		out = append(out, k+"="+v)
 	}
 	return out
+}
+
+// Terminal prepares a command on this machine that asks its questions on stdin.
+func (c *Client) Terminal(args ...string) *exec.Cmd {
+	c.t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	cmd := exec.Command(exe, args...)
+	cmd.Env = append(c.Env(), asTerminal+"=1")
+	return cmd
 }
 
 // Boxherd runs a command on this machine, as its user would.

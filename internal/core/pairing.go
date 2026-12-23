@@ -84,6 +84,8 @@ type ClientHello struct {
 	Alias    string   `json:"alias"`
 	Exe      string   `json:"exe"`
 	SSHPort  int      `json:"ssh_port"`
+	// LocalName is the machine's name on the local network, without ".local".
+	LocalName string `json:"local_name,omitempty"`
 }
 
 // PairResult ends pairing.

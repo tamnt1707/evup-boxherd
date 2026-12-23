@@ -92,6 +92,8 @@ type Options struct {
 	Wait    time.Duration // per request; 0 means RequestTTL
 	// Pair finishes an accepted request and returns the machine's alias.
 	Pair func(ctx context.Context, s *Session) (string, error)
+	// Log, when set, hears of each request as it arrives and as it ends.
+	Log func(Request)
 }
 
 // Listener is a host that lets itself be found, for a while.
@@ -393,6 +395,7 @@ func (l *Listener) serve(conn net.Conn, source netip.Addr) {
 		_ = w.enc.Encode(core.PairMsg{Error: "host_busy"})
 		return
 	}
+	l.log(r)
 	l.notify()
 	_ = conn.SetDeadline(expires.Add(5 * time.Second))
 	done := make(chan struct{})
@@ -454,7 +457,18 @@ func (l *Listener) finish(r *pending, state, alias string, err *core.Error) {
 	l.mu.Lock()
 	r.State, r.Alias, r.Error = state, alias, err
 	l.mu.Unlock()
+	l.log(r)
 	l.notify()
+}
+
+func (l *Listener) log(r *pending) {
+	if l.o.Log == nil {
+		return
+	}
+	l.mu.Lock()
+	request := r.Request
+	l.mu.Unlock()
+	l.o.Log(request)
 }
 
 func (l *Listener) notify() {

@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -46,6 +47,8 @@ type app struct {
 	ctx  context.Context
 	p    *i18n.Printer
 	json bool
+
+	reader *bufio.Reader // of In, once a question has been asked
 }
 
 // command is one subcommand. setup registers its flags and returns its body.
@@ -64,7 +67,8 @@ func commands() []command {
 	return []command{
 		{"init", "start", "", 0, 0, cmdInit},
 		{"invite", "start", "[--ttl 10m]", 0, 0, cmdInvite},
-		{"join", "start", "<invite> [--alias name] [--yes]", 1, 1, cmdJoin},
+		{"accept", "start", "[--ttl 10m]", 0, 0, cmdAccept},
+		{"join", "start", "[<invite>|<address>] [--alias name] [--yes] [--list]", 0, 1, cmdJoin},
 		{"setup", "start", "<alias> [--login]", 1, 1, cmdSetup},
 		{"leave", "start", "[--yes]", 0, 0, cmdLeave},
 

@@ -177,14 +177,18 @@ func (a *app) progress(text string) (stop func()) {
 }
 
 // readLine reads one line, giving up when ctx ends.
-func (a *app) readLine() (string, error) {
+func (a *app) readLine(ctx context.Context) (string, error) {
 	type answer struct {
 		line string
 		err  error
 	}
+	if a.reader == nil {
+		a.reader = bufio.NewReader(a.In) // kept, so that nothing typed ahead is lost
+	}
+	reader := a.reader
 	ch := make(chan answer, 1)
 	go func() {
-		line, err := bufio.NewReader(a.In).ReadString('\n')
+		line, err := reader.ReadString('\n')
 		if line != "" {
 			err = nil
 		}
@@ -193,9 +197,36 @@ func (a *app) readLine() (string, error) {
 	select {
 	case r := <-ch:
 		return r.line, r.err
-	case <-a.ctx.Done():
-		return "", a.ctx.Err()
+	case <-ctx.Done():
+		return "", ctx.Err()
 	}
+}
+
+// lines reads every line as it comes, for a command that must tell what was
+// typed before a question from the answer to it. Use it alone, not with
+// readLine, and never while another program reads the terminal.
+func (a *app) lines() <-chan string {
+	ch := make(chan string, 16)
+	go func() {
+		defer close(ch)
+		scanner := bufio.NewScanner(a.In)
+		for scanner.Scan() {
+			select {
+			case ch <- strings.TrimSpace(scanner.Text()):
+			case <-a.ctx.Done():
+				return
+			}
+		}
+	}()
+	return ch
+}
+
+func yesAnswer(line string) bool {
+	switch strings.ToLower(line) {
+	case "y", "yes", "c", "có":
+		return true
+	}
+	return false
 }
 
 // confirm asks before a change. Without a terminal, --yes is required.
@@ -206,16 +237,17 @@ func (a *app) confirm(question string, yes bool) error {
 	if !a.InTTY || a.json {
 		return core.E("confirm_required")
 	}
+	return a.ask(a.ctx, question)
+}
+
+// ask puts a yes-or-no question to the person at the terminal.
+func (a *app) ask(ctx context.Context, question string) error {
 	_, _ = fmt.Fprintf(a.Err, "%s %s ", question, a.p.T("cli.yes_no"))
-	line, err := a.readLine()
-	if err != nil {
+	line, err := a.readLine(ctx)
+	if err != nil || !yesAnswer(line) {
 		return core.E("cancelled")
 	}
-	switch strings.ToLower(line) {
-	case "y", "yes", "c", "có":
-		return nil
-	}
-	return core.E("cancelled")
+	return nil
 }
 
 func readSecret(ctx context.Context) (string, error) {

@@ -208,11 +208,20 @@ func knownHostAlias(m *Machine) string {
 	return "boxherd-" + core.Slug(strings.TrimPrefix(m.ID, "SHA256:"))
 }
 
+// validAddr reports whether a is an IP address or a name on the local network.
+func validAddr(a string) bool {
+	if label, ok := strings.CutSuffix(a, ".local"); ok {
+		return core.LocalNameLabel.MatchString(label)
+	}
+	_, err := netip.ParseAddr(a)
+	return err == nil
+}
+
 // sshSafe reports whether a machine's values can be written into SSH
 // configuration. They are checked when it pairs; this guards the file against
 // an older or damaged registry, where one bad line would break every ssh call.
 func sshSafe(m *Machine) bool {
-	if _, err := netip.ParseAddr(m.Addr); err != nil {
+	if !validAddr(m.Addr) {
 		return false
 	}
 	key, _, _, rest, err := ssh.ParseAuthorizedKey([]byte(m.HostKey))

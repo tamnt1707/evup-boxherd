@@ -41,6 +41,21 @@ func modeOf(path string) fs.FileMode {
 // AuthorizedKeysPath is the current user's authorized_keys file.
 func AuthorizedKeysPath() string { return filepath.Join(UserHome(), ".ssh", "authorized_keys") }
 
+// AuthorizedKeyLines returns the lines tagged with marker, without line ends.
+func AuthorizedKeyLines(path, marker string) ([]string, error) {
+	b, err := readIfExists(path)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if f := strings.Fields(l); len(f) > 0 && f[len(f)-1] == marker {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
 // SetAuthorizedKey removes every line tagged with marker and, when line is not
 // empty, appends it. All other lines are kept byte for byte.
 func SetAuthorizedKey(path, marker, line string) error {

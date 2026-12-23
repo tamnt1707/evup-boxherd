@@ -170,40 +170,79 @@ func (h *Host) handlePair(ctx context.Context, i *Invitation, conn net.Conn, sec
 	if dec.Decode(&first) != nil || len(first.Nonce) < 16 {
 		return
 	}
-	cfg := core.LoadConfig()
-	body, _ := json.Marshal(core.HostHello{HostID: cfg.HostID, Addrs: addrs,
-		PublicKey: strings.TrimSpace(string(ssh.MarshalAuthorizedKey(s.PublicKey())))})
-	nonce := []byte(core.RandomHex(16))
-	if enc.Encode(core.PairMsg{Nonce: nonce, Body: body, MAC: core.MAC(secret, []byte("host"), first.Nonce, nonce, body)}) != nil {
-		return
-	}
-	var msg core.PairMsg
-	if dec.Decode(&msg) != nil {
-		return
-	}
-	if !hmac.Equal(msg.MAC, core.MAC(secret, []byte("client"), first.Nonce, nonce, msg.Body)) {
-		i.fail(source)
+	done, alias, err := h.exchange(exchange{
+		secret: secret, key: s, addrs: addrs, first: first,
+		send: func(m core.PairMsg) error { return enc.Encode(m) },
+		receive: func() (m core.PairMsg, ok bool) {
+			return m, dec.Decode(&m) == nil
+		},
+		wrong: func() { i.fail(source) },
+		claim: func() bool {
+			i.mu.Lock()
+			defer i.mu.Unlock()
+			if i.used || time.Now().After(i.Expires) {
+				return false
+			}
+			i.used = true // single use, whatever happens next
+			return true
+		},
+		accept: func(body []byte) (string, error) {
+			return h.accept(context.WithoutCancel(ctx), body, func(core.ClientHello) string { return source })
+		},
+	})
+	if !done {
 		return
 	}
 	i.mu.Lock()
-	if i.used || time.Now().After(i.Expires) {
-		i.mu.Unlock()
-		return
-	}
-	i.used = true // single use, whatever happens next
+	i.alias, i.err = alias, err
 	i.mu.Unlock()
+	i.cancel()
+}
 
-	alias, err := h.accept(context.WithoutCancel(ctx), source, msg.Body)
+// exchange is the host's side of pairing over one connection, once the client's
+// first message has been read. The secret comes from an invite, or from the key
+// exchange of a request to join.
+type exchange struct {
+	secret  []byte
+	key     ssh.Signer
+	addrs   []string // of the host, for the client's from=
+	first   core.PairMsg
+	send    func(core.PairMsg) error
+	receive func() (core.PairMsg, bool)
+	wrong   func()      // a proof that does not hold
+	claim   func() bool // false when this pairing may no longer happen
+	accept  func(body []byte) (string, error)
+}
+
+// exchange reports done when the client proved itself and was answered, with
+// the outcome.
+func (h *Host) exchange(x exchange) (done bool, alias string, err error) {
+	cfg := core.LoadConfig()
+	body, _ := json.Marshal(core.HostHello{HostID: cfg.HostID, Addrs: x.addrs,
+		PublicKey: strings.TrimSpace(string(ssh.MarshalAuthorizedKey(x.key.PublicKey())))})
+	nonce := []byte(core.RandomHex(16))
+	if x.send(core.PairMsg{Nonce: nonce, Body: body, MAC: core.MAC(x.secret, []byte("host"), x.first.Nonce, nonce, body)}) != nil {
+		return false, "", nil
+	}
+	msg, ok := x.receive()
+	if !ok {
+		return false, "", nil
+	}
+	if !hmac.Equal(msg.MAC, core.MAC(x.secret, []byte("client"), x.first.Nonce, nonce, msg.Body)) {
+		x.wrong()
+		return false, "", nil
+	}
+	if !x.claim() {
+		return false, "", nil
+	}
+	alias, err = x.accept(msg.Body)
 	res := core.PairResult{Alias: alias}
 	if err != nil {
 		res = core.PairResult{Error: core.AsError(err)}
 	}
 	out, _ := json.Marshal(res)
-	_ = enc.Encode(core.PairMsg{Body: out, MAC: core.MAC(secret, []byte("result"), first.Nonce, nonce, out)})
-	i.mu.Lock()
-	i.alias, i.err = alias, err
-	i.mu.Unlock()
-	i.cancel()
+	_ = x.send(core.PairMsg{Body: out, MAC: core.MAC(x.secret, []byte("result"), x.first.Nonce, nonce, out)})
+	return true, alias, err
 }
 
 func (i *Invitation) blocked(source string) bool {
@@ -231,6 +270,9 @@ func parseClient(body []byte) (core.ClientHello, []ssh.PublicKey, error) {
 		len(c.HostKeys) == 0 || len(c.HostKeys) > maxHostKeys {
 		return c, nil, bad
 	}
+	if !core.LocalNameLabel.MatchString(c.LocalName) {
+		c.LocalName = ""
+	}
 	if c.OS != "darwin" && c.OS != "linux" {
 		return c, nil, core.E("unsupported_os")
 	}
@@ -245,12 +287,17 @@ func parseClient(body []byte) (core.ClientHello, []ssh.PublicKey, error) {
 	return c, keys, nil
 }
 
-// accept verifies over SSH that the client is who it claims to be, then records it.
-func (h *Host) accept(ctx context.Context, addr string, body []byte) (string, error) {
+// accept verifies over SSH that the client is who it claims to be, then records
+// it. address says where the host should look for it.
+func (h *Host) accept(ctx context.Context, body []byte, address func(core.ClientHello) string) (string, error) {
 	c, keys, err := parseClient(body)
 	if err != nil {
 		return "", err
 	}
+	addr := address(c)
+	// One at a time, so that two machines cannot take the same alias.
+	h.pairing.Lock()
+	defer h.pairing.Unlock()
 	all, err := h.Store.Machines()
 	if err != nil {
 		return "", err

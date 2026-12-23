@@ -353,7 +353,7 @@ func (a *app) askToken() error {
 		_, _ = a.Err.Write([]byte(a.p.T("cli.token.prompt")))
 		token, err = a.ReadSecret(a.ctx)
 	} else {
-		token, err = a.readLine()
+		token, err = a.readLine(a.ctx)
 	}
 	if err != nil || strings.TrimSpace(token) == "" {
 		return core.E("bad_token")

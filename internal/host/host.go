@@ -16,7 +16,10 @@ import (
 )
 
 // Host runs the operations shared by the CLI and the web UI.
-type Host struct{ Store *Store }
+type Host struct {
+	Store   *Store
+	pairing sync.Mutex // one new machine is recorded at a time
+}
 
 var itoa = strconv.Itoa
 
@@ -42,7 +45,7 @@ func Open() (*Host, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Host{s}, nil
+	return &Host{Store: s}, nil
 }
 
 // audit appends to the activity log: what was done, where and when.

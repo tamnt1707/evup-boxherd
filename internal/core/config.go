@@ -3,6 +3,8 @@ package core
 import (
 	"errors"
 	"os"
+	"regexp"
+	"strings"
 	"syscall"
 )
 
@@ -11,6 +13,7 @@ import (
 type Config struct {
 	HostID string   `json:"host_id,omitempty"` // this machine's own id, when it is a host
 	Paired *Pairing `json:"paired,omitempty"`  // the host above, when it is a client
+	Name   string   `json:"name,omitempty"`    // what a findable host calls itself
 	Lang   string   `json:"lang,omitempty"`
 	Theme  string   `json:"theme,omitempty"`
 	Awake  string   `json:"awake,omitempty"`
@@ -43,6 +46,16 @@ func ClientTokenPath() string {
 	LoadConfig() // converts an old client, which renames its token
 	return Path("client-claude-token")
 }
+
+// ComputerName is the first label of this machine's host name, or "".
+func ComputerName() string {
+	name, _ := os.Hostname()
+	name, _, _ = strings.Cut(name, ".")
+	return name
+}
+
+// LocalNameLabel matches what may precede ".local" in a machine's name.
+var LocalNameLabel = regexp.MustCompile(`^[A-Za-z0-9-]{1,63}$`)
 
 // LoadConfig reads config.json; a missing file gives the zero config.
 func LoadConfig() Config {

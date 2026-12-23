@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,7 +22,16 @@ func isolate(t *testing.T) string {
 	t.Setenv("HOME", home)
 	t.Setenv("BOXHERD_HOME", filepath.Join(home, ".boxherd"))
 	t.Setenv("BOXHERD_NO_SERVICE", "1")
+	offline(t)
 	return home
+}
+
+// offline keeps discovery away from the real network and Tailscale.
+func offline(t *testing.T) {
+	t.Setenv("BOXHERD_ADDRS", "127.0.0.1")
+	t.Setenv("BOXHERD_LAN", "")
+	t.Setenv("BOXHERD_PEERS", "")
+	t.Setenv("BOXHERD_DISCOVERY_PORT", "0")
 }
 
 func TestClaudeEnv(t *testing.T) {
@@ -224,17 +234,37 @@ func TestServe(t *testing.T) {
 
 func TestAuthorizedLine(t *testing.T) {
 	hello := core.HostHello{HostID: "h-1", Addrs: []string{"100.64.0.1", "fd7a::1"}}
-	if _, err := authorizedLine(core.HostHello{PublicKey: "junk"}); err == nil {
+	if _, err := authorizedLine(core.HostHello{PublicKey: "junk"}, netip.Prefix{}); err == nil {
 		t.Error("bad key accepted")
 	}
 	hello.PublicKey = testPublicKey(t)
-	line, err := authorizedLine(hello)
+	line, err := authorizedLine(hello, netip.Prefix{})
 	want := `from="100.64.0.1,fd7a::1",restrict,pty ` + hello.PublicKey + " boxherd:h-1"
 	if err != nil || line != want {
 		t.Errorf("line = %q, %v", line, err)
 	}
+	// Over the local network the subnet is added, also when the host has no
+	// other address.
+	subnet := netip.MustParsePrefix("192.168.7.0/24")
+	line, err = authorizedLine(hello, subnet)
+	if err != nil || !strings.HasPrefix(line, `from="100.64.0.1,fd7a::1,192.168.7.0/24",`) {
+		t.Errorf("line = %q, %v", line, err)
+	}
+	hello.Addrs = nil
+	line, err = authorizedLine(hello, subnet)
+	if err != nil || !strings.HasPrefix(line, `from="192.168.7.0/24",`) {
+		t.Errorf("line = %q, %v", line, err)
+	}
+	if _, err := authorizedLine(hello, netip.Prefix{}); err == nil {
+		t.Error("a key that may be used from anywhere")
+	}
+	// A range is never taken from the host.
+	hello.Addrs = []string{"0.0.0.0/0"}
+	if _, err := authorizedLine(hello, netip.Prefix{}); err == nil {
+		t.Error("the host named a range")
+	}
 	hello.Addrs = []string{`1.2.3.4",command="sh`}
-	if _, err := authorizedLine(hello); err == nil {
+	if _, err := authorizedLine(hello, netip.Prefix{}); err == nil {
 		t.Error("an address that breaks out of from= was accepted")
 	}
 }

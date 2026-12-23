@@ -27,6 +27,10 @@ func isolate(t testing.TB) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("BOXHERD_HOME", t.TempDir())
 	t.Setenv("BOXHERD_ADDRS", "127.0.0.1")
+	// Discovery stays on this machine.
+	t.Setenv("BOXHERD_LAN", "")
+	t.Setenv("BOXHERD_PEERS", "")
+	t.Setenv("BOXHERD_DISCOVERY_PORT", "0")
 }
 
 func fakeSystem() system {
