@@ -1,4 +1,5 @@
 import { get, takeToken, toApiError } from './lib/api';
+import { setUpWindow } from './lib/chrome';
 import { h, morph } from './lib/dom';
 import { errorText, setCatalog, t, type UiKey } from './lib/i18n';
 import { guardRoute, parseRoute, section, type Route } from './lib/router';
@@ -284,5 +285,6 @@ window.setInterval(() => {
   if (state && !expired && !document.hidden) render();
 }, 1000);
 
+setUpWindow();
 takeToken(location, history);
 void start();

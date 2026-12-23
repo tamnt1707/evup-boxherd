@@ -85,6 +85,32 @@ func startServer(ctx context.Context, serve func(context.Context, web.Options) e
 	}
 }
 
+// userAgentMark tells the page that it is in this window, not in a browser.
+// ui/src/lib/chrome.ts looks for it.
+const userAgentMark = "BoxherdApp"
+
+// windowOptions is a macOS window whose page reaches the top edge, under inset
+// traffic lights, over a backdrop that shows through the sidebar.
+func windowOptions(url string) application.WebviewWindowOptions {
+	return application.WebviewWindowOptions{
+		Title:  "Boxherd",
+		Width:  1100,
+		Height: 760,
+		// Wider than the narrow layout, which has no room for the traffic lights.
+		MinWidth:  780,
+		MinHeight: 480,
+		URL:       url,
+		Mac: application.MacWindow{
+			TitleBar: application.MacTitleBarHiddenInset,
+			// The webview only lets it through when built with private_mac_apis.
+			Backdrop: application.MacBackdropTranslucent,
+			WebviewPreferences: application.MacWebviewPreferences{
+				ApplicationNameForUserAgent: userAgentMark,
+			},
+		},
+	}
+}
+
 func runWindow() {
 	server, err := startServer(context.Background(), web.Serve)
 	if err != nil {
@@ -102,12 +128,7 @@ func runWindow() {
 	menu.AddRole(application.EditMenu)
 	menu.AddRole(application.WindowMenu)
 	app.Menu.SetApplicationMenu(menu)
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:  "Boxherd",
-		Width:  1100,
-		Height: 760,
-		URL:    server.url,
-	})
+	app.Window.NewWithOptions(windowOptions(server.url))
 	if err := app.Run(); err != nil {
 		server.stop()
 		fmt.Fprintln(os.Stderr, "boxherd:", err)

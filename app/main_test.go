@@ -3,7 +3,11 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
+	"strings"
 	"testing"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"boxherd/internal/core"
 	"boxherd/internal/i18n"
@@ -26,6 +30,36 @@ func TestWantsWindow(t *testing.T) {
 		if got := wantsWindow(tc.args); got != tc.want {
 			t.Errorf("wantsWindow(%q) = %v, want %v", tc.args, got, tc.want)
 		}
+	}
+}
+
+func TestWindowOptions(t *testing.T) {
+	o := windowOptions("http://127.0.0.1:1/#token=x")
+	if o.URL != "http://127.0.0.1:1/#token=x" {
+		t.Errorf("URL = %q", o.URL)
+	}
+	if o.Mac.TitleBar != application.MacTitleBarHiddenInset {
+		t.Errorf("TitleBar = %+v", o.Mac.TitleBar)
+	}
+	if o.Mac.Backdrop != application.MacBackdropTranslucent {
+		t.Errorf("Backdrop = %v", o.Mac.Backdrop)
+	}
+	// The narrow layout has no room for the traffic lights.
+	if o.MinWidth <= 760 {
+		t.Errorf("MinWidth = %d, want more than the narrow breakpoint", o.MinWidth)
+	}
+}
+
+// The page knows it is in the window by the user agent, so both sides must
+// spell the mark the same way.
+func TestPageLooksForTheUserAgentMark(t *testing.T) {
+	mark := windowOptions("").Mac.WebviewPreferences.ApplicationNameForUserAgent
+	page, err := os.ReadFile("../ui/src/lib/chrome.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mark == "" || !strings.Contains(string(page), "'"+mark+"'") {
+		t.Errorf("ui/src/lib/chrome.ts does not look for %q", mark)
 	}
 }
 

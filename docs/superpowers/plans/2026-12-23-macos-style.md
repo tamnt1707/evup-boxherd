@@ -33,4 +33,4 @@ Starts after `2026-12-23-dmg-and-token.md`, before `2026-12-23-dual-role.md`.
 
 **Files:** `app/main.go`, `app/main_test.go`, `ui/src/styles/app.css`, `ui/src/main.ts`
 
-- [ ] Inset hidden title bar, draggable region, translucent sidebar, using the Wails v3.1.0 options (look them up). The page learns it is in the app window from a flag on the URL fragment or user agent, not from the platform alone. `make app && make app-check && make check`. Commit.
+- [x] Inset hidden title bar, draggable region, translucent sidebar, using the Wails v3.1.0 options (look them up). The page learns it is in the app window from a flag on the URL fragment or user agent, not from the platform alone. `make app && make app-check && make check`. Commit.

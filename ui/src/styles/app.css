@@ -145,6 +145,26 @@ main {
   padding: 1rem 1.75rem 3rem;
 }
 
+/*
+ * In the app window (lib/chrome.ts) the desktop shows through the sidebar, so
+ * everything else paints its own background, and the sidebar starts below the
+ * traffic lights. In a browser none of this applies.
+ */
+:root[data-window] body {
+  background: transparent;
+}
+
+:root[data-window] main {
+  background: var(--background);
+}
+
+:root[data-window] .side {
+  background: var(--sidebar-glass);
+  padding-top: 3.25rem;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* Without a sidebar: loading, or an expired session. */
 main:only-child {
   grid-column: 1 / -1;

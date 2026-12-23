@@ -6,6 +6,9 @@ APP        := bin/Boxherd.app
 MACOS_MIN  := 13.0
 APP_ENV    := CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) \
 	CGO_CFLAGS=-mmacosx-version-min=$(MACOS_MIN) CGO_LDFLAGS=-mmacosx-version-min=$(MACOS_MIN)
+# The translucent sidebar needs one private call, to stop the webview painting a
+# background. Without this tag Wails leaves it opaque.
+APP_TAGS   := private_mac_apis
 TARGETS := darwin/arm64 darwin/amd64 linux/arm64 linux/amd64
 GO_IMAGE   ?= golang:1.27
 LINT_IMAGE ?= golangci/golangci-lint:v2.16.0
@@ -69,7 +72,7 @@ install: build
 app: ui
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
-	cd app && $(APP_ENV) go build -trimpath -tags production -ldflags '$(LDFLAGS)' \
+	cd app && $(APP_ENV) go build -trimpath -tags production,$(APP_TAGS) -ldflags '$(LDFLAGS)' \
 		-o ../$(APP)/Contents/MacOS/Boxherd .
 	sed 's/__VERSION__/$(VERSION)/g' app/Info.plist > $(APP)/Contents/Info.plist
 	cp app/icon.icns $(APP)/Contents/Resources/icon.icns
@@ -92,7 +95,7 @@ dmg: app
 		"dist/Boxherd-$(VERSION)-$$(cd app && go env GOARCH).dmg"
 
 app-check:
-	cd app && $(APP_ENV) go test ./... && $(APP_ENV) go vet ./...
+	cd app && $(APP_ENV) go test -tags $(APP_TAGS) ./... && $(APP_ENV) go vet -tags $(APP_TAGS) ./...
 
 clean:
 	rm -rf bin dist
