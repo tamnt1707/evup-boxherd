@@ -63,6 +63,8 @@ type PairMsg struct {
 	Nonce []byte `json:"nonce,omitempty"`
 	Body  []byte `json:"body,omitempty"`
 	MAC   []byte `json:"mac,omitempty"`
+	// Error is why a host refuses a request to join made without an invite.
+	Error string `json:"error,omitempty"`
 }
 
 // HostHello is the host's half of pairing.
