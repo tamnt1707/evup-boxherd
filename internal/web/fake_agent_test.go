@@ -200,7 +200,10 @@ func (f *fakeClient) answer(rw io.ReadWriter) {
 	if err != nil {
 		res.Error = core.AsError(err)
 	} else {
+		// data can point into the fake, which a test may be changing.
+		f.mu.Lock()
 		res.Data, _ = json.Marshal(data)
+		f.mu.Unlock()
 	}
 	_ = json.NewEncoder(rw).Encode(res)
 }
