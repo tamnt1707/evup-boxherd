@@ -9,6 +9,7 @@ export function settingsView(app: App): View {
   const preferences = new Action(app);
   const secret = new Action(app);
   const terminal = new Action(app);
+  const role = new Action(app);
   let launch: { opened: boolean; command: string } | undefined;
   let copied = false;
   let token = '';
@@ -75,6 +76,30 @@ export function settingsView(app: App): View {
       launch && !launch.opened && manual(launch.command),
     );
 
+  const becomeHost = () =>
+    void role.run(async () => {
+      await post('/api/role', { role: 'host' });
+      await app.reload();
+      app.navigate('#/machines');
+    });
+
+  // Only for a machine that is a client and nothing else: with no role yet, the
+  // first screen offers the choice.
+  const hostToo = () =>
+    h(
+      'section',
+      { class: 'section', 'data-key': 'host-too' },
+      h('h2', {}, t('ui.settings.host_too')),
+      h(
+        'div',
+        { class: 'box pad stack' },
+        h('p', {}, t('ui.settings.host_too_body')),
+        notice('warn', t('ui.warn.dual')),
+        errorNotice(role.error),
+        h('div', {}, button(t('ui.settings.host_too'), becomeHost, { disabled: role.busy })),
+      ),
+    );
+
   const themes: Theme[] = ['system', 'light', 'dark'];
 
   const language = () => {
@@ -119,7 +144,8 @@ export function settingsView(app: App): View {
             ),
           ),
         ),
-        app.state.role === 'host' &&
+        app.state.is_client && !app.state.is_host && hostToo(),
+        app.state.is_host &&
           h(
             'section',
             { class: 'section', 'data-key': 'token' },

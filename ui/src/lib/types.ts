@@ -5,14 +5,18 @@ export interface ApiError {
   args?: Record<string, string>;
 }
 
-export type Role = '' | 'host' | 'client';
 export type Lang = 'en' | 'vi';
 export type Theme = 'system' | 'light' | 'dark';
 export type AwakeMode = 'off' | 'jobs' | 'always';
 export type JobState = 'running' | 'done' | 'failed' | 'stopped' | 'lost';
 
-export interface AppState {
-  role: Role;
+/** A machine may hold both, one or neither. */
+export interface Roles {
+  is_host: boolean;
+  is_client: boolean;
+}
+
+export interface AppState extends Roles {
   lang: Lang | '';
   system_lang: Lang;
   theme: Theme;

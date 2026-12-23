@@ -1,4 +1,4 @@
-import type { Role } from './types';
+import type { Roles } from './types';
 
 export type Route =
   | { page: 'welcome' | 'machines' | 'connect' | 'settings' }
@@ -19,12 +19,19 @@ export function parseRoute(hash: string): Route {
   return { page: 'welcome' };
 }
 
-/** Sends a route that does not fit this machine's role to one that does. */
-export function guardRoute(route: Route, role: Role): Route {
+export type Page = 'welcome' | 'machines' | 'jobs' | 'connect' | 'settings';
+
+/** The sidebar. A host also has Connect, which is how it becomes a client too. */
+export function navPages({ is_host, is_client }: Roles): Page[] {
+  if (is_host) return ['machines', 'jobs', 'connect', 'settings'];
+  return [is_client ? 'connect' : 'welcome', 'settings'];
+}
+
+/** Sends a route that does not fit this machine's roles to one that does. */
+export function guardRoute(route: Route, { is_host, is_client }: Roles): Route {
   if (route.page === 'settings') return route;
-  if (role === 'host')
-    return route.page === 'welcome' || route.page === 'connect' ? { page: 'machines' } : route;
-  if (role === 'client') return { page: 'connect' };
+  if (is_host) return route.page === 'welcome' ? { page: 'machines' } : route;
+  if (is_client) return { page: 'connect' };
   return route.page === 'connect' ? route : { page: 'welcome' };
 }
 

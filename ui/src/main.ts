@@ -2,8 +2,8 @@ import { get, takeToken, toApiError } from './lib/api';
 import { setUpWindow } from './lib/chrome';
 import { h, morph } from './lib/dom';
 import { errorText, setCatalog, t, type UiKey } from './lib/i18n';
-import { guardRoute, parseRoute, section, type Route } from './lib/router';
-import type { ApiError, AppState, JobRef, Lang, Machines } from './lib/types';
+import { guardRoute, navPages, parseRoute, section, type Page, type Route } from './lib/router';
+import type { ApiError, AppState, JobRef, Lang, Machines, Roles } from './lib/types';
 import type { App, View } from './lib/view';
 import { button, notice, spinner } from './lib/widgets';
 import { connectView } from './views/connect';
@@ -77,18 +77,17 @@ function create(r: Route): View {
   }
 }
 
+/** Each sidebar item: its label and the screens it stands for. */
+const LINKS: Record<Page, [UiKey, string[]]> = {
+  welcome: ['ui.nav.welcome', ['welcome', 'connect']],
+  machines: ['ui.nav.machines', ['machines', 'machine']],
+  jobs: ['ui.nav.jobs', ['jobs', 'job']],
+  connect: ['ui.nav.connect', ['connect']],
+  settings: ['ui.nav.settings', ['settings']],
+};
+
 function navigation(): HTMLElement {
-  const role = state?.role ?? '';
-  const links: [string, UiKey, string[]][] =
-    role === 'host'
-      ? [
-          ['machines', 'ui.nav.machines', ['machines', 'machine']],
-          ['jobs', 'ui.nav.jobs', ['jobs', 'job']],
-        ]
-      : role === 'client'
-        ? [['connect', 'ui.nav.connect', ['connect']]]
-        : [['welcome', 'ui.nav.welcome', ['welcome', 'connect']]];
-  links.push(['settings', 'ui.nav.settings', ['settings']]);
+  const roles = { is_host: state?.is_host ?? false, is_client: state?.is_client ?? false };
   return h(
     'div',
     { class: 'side', 'data-key': 'side' },
@@ -101,8 +100,9 @@ function navigation(): HTMLElement {
     h(
       'nav',
       { class: 'nav', 'aria-label': t('ui.nav.label') },
-      links.map(([page, label, pages]) =>
-        h(
+      navPages(roles).map((page) => {
+        const [label, pages] = LINKS[page];
+        return h(
           'a',
           {
             href: `#/${page}`,
@@ -111,10 +111,10 @@ function navigation(): HTMLElement {
           },
           t(label),
           badge(page),
-        ),
-      ),
+        );
+      }),
     ),
-    role !== '' && h('p', { class: 'host' }, thisMachine(role)),
+    (roles.is_host || roles.is_client) && h('p', { class: 'host' }, thisMachine(roles)),
   );
 }
 
@@ -133,9 +133,10 @@ function badge(page: string): HTMLElement | false {
   return false;
 }
 
-function thisMachine(role: 'host' | 'client'): string {
+function thisMachine({ is_host, is_client }: Roles): string {
   const mac = state?.platform === 'darwin';
-  if (role === 'host') return t(mac ? 'ui.nav.host_mac' : 'ui.nav.host_machine');
+  if (is_host && is_client) return t(mac ? 'ui.nav.both_mac' : 'ui.nav.both_machine');
+  if (is_host) return t(mac ? 'ui.nav.host_mac' : 'ui.nav.host_machine');
   return t(mac ? 'ui.nav.client_mac' : 'ui.nav.client_machine');
 }
 
@@ -227,7 +228,7 @@ async function poll(current: number): Promise<void> {
 function open(): void {
   if (!state) return;
   const wanted = parseRoute(location.hash);
-  route = guardRoute(wanted, state.role);
+  route = guardRoute(wanted, state);
   if (route.page !== wanted.page) history.replaceState(null, '', `#/${route.page}`);
   if (view?.select && shownSection === section(route)) view.select(route);
   else {
@@ -243,7 +244,7 @@ function open(): void {
 
 /** Counts for the sidebar, on a screen that does not load these lists. */
 async function countAll(): Promise<void> {
-  if (state?.role !== 'host' || shownSection !== 'settings') return;
+  if (!state?.is_host || !['connect', 'settings'].includes(shownSection)) return;
   const { machines } = await get<Machines>('/api/machines');
   const { jobs } = await get<{ jobs: JobRef[] }>('/api/jobs');
   app.tally({

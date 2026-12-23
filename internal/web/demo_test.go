@@ -6,7 +6,7 @@ package web
 //
 //	BOXHERD_DEMO_URL=/tmp/url go test -tags demo -run TestDemo -timeout 0 ./internal/web
 //
-// BOXHERD_DEMO_ROLE picks "host" (default), "client", "paired" or "none".
+// BOXHERD_DEMO_ROLE picks "host" (default), "client", "paired", "both" or "none".
 
 import (
 	"context"
@@ -35,11 +35,11 @@ func TestDemo(t *testing.T) {
 		role = "host"
 	}
 	cfg := core.Config{Awake: "jobs"}
-	switch role {
-	case "host":
+	if role == "host" || role == "both" {
 		cfg.HostID = "h-demo"
-	case "paired":
-		cfg.Paired = &core.Pairing{HostID: "h-demo", Host: "100.101.12.7", Alias: "mini"}
+	}
+	if role == "paired" || role == "both" {
+		cfg.Paired = &core.Pairing{HostID: "h-above", Host: "100.101.12.7", Alias: "mini"}
 	}
 	if err := cfg.Save(); err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func TestDemo(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.close()
-	if role == "host" {
+	if cfg.IsHost() {
 		seedDemo(t, s)
 	}
 	url := "http://" + l.Addr().String() + "/#token=" + s.token

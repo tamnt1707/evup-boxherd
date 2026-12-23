@@ -19,7 +19,14 @@ function open(opened: boolean) {
   });
   const root = h('div', {});
   const app = {
-    state: { role: 'host', has_token: false, lang: '', theme: 'system', version: '1' },
+    state: {
+      is_host: true,
+      is_client: false,
+      has_token: false,
+      lang: '',
+      theme: 'system',
+      version: '1',
+    },
     render: () => {
       morph(root, [h('div', {}, view.render())]);
     },
@@ -80,5 +87,50 @@ describe('settings: get a token', () => {
     click('Copy');
     await vi.waitFor(() => expect(button('Copied')).toBeDefined());
     expect(written).toEqual(['claude setup-token']);
+  });
+});
+
+/** Renders Settings with the given roles and records what the app is asked to do. */
+function withRoles(is_host: boolean, is_client: boolean) {
+  const calls: string[] = [];
+  vi.stubGlobal('fetch', (path: string, init: { method: string; body?: string }) => {
+    calls.push(`${init.method} ${path} ${init.body ?? ''}`);
+    return Promise.resolve({ ok: true, status: 200, json: () => ({ ok: true }) });
+  });
+  const root = h('div', {});
+  const went: string[] = [];
+  const app = {
+    state: { is_host, is_client, has_token: false, lang: '', theme: 'system', version: '1' },
+    render: () => {
+      morph(root, [h('div', {}, view.render())]);
+    },
+    fail: () => undefined,
+    reload: () => Promise.resolve(),
+    navigate: (hash: string) => went.push(hash),
+  } as unknown as App;
+  const view = settingsView(app);
+  app.render();
+  const button = () =>
+    [...root.querySelectorAll('button')].find((b) => b.textContent === en['ui.settings.host_too']);
+  return { root, calls, went, button };
+}
+
+describe('settings: the second role', () => {
+  it('offers the host role to a client, with the warning', async () => {
+    const { root, calls, went, button } = withRoles(false, true);
+    expect(root.textContent).toContain(en['ui.warn.dual']);
+    button()?.click();
+    await vi.waitFor(() => expect(went).toEqual(['#/machines']));
+    expect(calls).toEqual(['POST /api/role {"role":"host"}']);
+  });
+
+  it('does not offer it to a host, or before there is a role', () => {
+    for (const [host, client] of [
+      [true, false],
+      [true, true],
+      [false, false],
+    ] as const) {
+      expect(withRoles(host, client).button()).toBeUndefined();
+    }
   });
 });

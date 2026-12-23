@@ -137,7 +137,8 @@ func (s *server) getCatalog(w http.ResponseWriter, r *http.Request) {
 }
 
 type stateView struct {
-	Role       string `json:"role"`
+	IsHost     bool   `json:"is_host"`
+	IsClient   bool   `json:"is_client"`
 	Lang       string `json:"lang"` // "" follows the system
 	SystemLang string `json:"system_lang"`
 	Theme      string `json:"theme"`
@@ -153,15 +154,8 @@ type stateView struct {
 func (s *server) getState(*http.Request) (any, error) {
 	cfg := core.LoadConfig()
 	name, _ := os.Hostname()
-	role := ""
-	switch {
-	case cfg.IsHost():
-		role = "host"
-	case cfg.IsClient():
-		role = "client"
-	}
 	v := stateView{
-		Role: role, Lang: cfg.Lang, SystemLang: s.systemLang, Theme: theme(cfg.Theme),
+		IsHost: cfg.IsHost(), IsClient: cfg.IsClient(), Lang: cfg.Lang, SystemLang: s.systemLang, Theme: theme(cfg.Theme),
 		HasToken: cfg.IsHost() && host.Token() != "",
 		Hostname: name, Platform: runtime.GOOS, Version: core.Version,
 		Alias: cfg.Pairing().Alias, HostAddr: cfg.Pairing().Host,

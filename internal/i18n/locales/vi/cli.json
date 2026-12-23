@@ -87,7 +87,7 @@
   "cli.join.ssh_on": "SSH server đã bật sẵn; không thay đổi",
   "cli.join.state": "Lưu cấu hình vào {path}",
   "cli.join.warn_user": "Máy chủ sẽ chạy được lệnh dưới tài khoản của bạn. Chỉ tham gia máy chủ do bạn kiểm soát.",
-  "cli.leave.confirm": "Xóa khóa của máy chủ, token Claude và dịch vụ nền khỏi máy này?",
+  "cli.leave.confirm": "Xóa khóa của máy chủ, token Claude do máy chủ gửi và dịch vụ nền khỏi máy này?",
   "cli.leave.done": "Máy này đã rời máy chủ.",
   "cli.logs.turn": "Lượt {n} · {state}",
   "cli.ls.about": "MÔ TẢ",

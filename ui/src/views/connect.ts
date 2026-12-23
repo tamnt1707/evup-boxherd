@@ -304,6 +304,8 @@ export function connectView(app: App): View {
   const unpaired = (): Child[] => {
     if (join.state === 'running') return [progress()];
     return [
+      // Connecting from a host gives the other host a way to its machines.
+      app.state.is_host && h('div', { 'data-key': 'dual' }, notice('warn', t('ui.warn.dual'))),
       failure(),
       join.state === 'error' &&
         h(

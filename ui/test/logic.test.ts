@@ -5,7 +5,7 @@ import { takeToken } from '../src/lib/api';
 import { duration, percent } from '../src/lib/format';
 import { errorText, setCatalog } from '../src/lib/i18n';
 import { totals } from '../src/lib/machine';
-import { guardRoute, parseRoute } from '../src/lib/router';
+import { guardRoute, navPages, parseRoute } from '../src/lib/router';
 import type { Machine } from '../src/lib/types';
 import { manualCommand, stagesFor } from '../src/views/connect';
 import { splitList } from '../src/views/machine';
@@ -68,12 +68,46 @@ it('offers machines, projects and tags as targets', () => {
   ]);
 });
 
-it('routes each role to its own screens', () => {
-  expect(parseRoute('#/jobs/fix-1')).toEqual({ page: 'job', name: 'fix-1' });
-  expect(guardRoute(parseRoute('#/'), 'host')).toEqual({ page: 'machines' });
-  expect(guardRoute(parseRoute('#/jobs'), 'client')).toEqual({ page: 'connect' });
-  expect(guardRoute(parseRoute('#/machines'), '')).toEqual({ page: 'welcome' });
-  expect(guardRoute(parseRoute('#/settings'), '')).toEqual({ page: 'settings' });
+const neither = { is_host: false, is_client: false };
+const host = { is_host: true, is_client: false };
+const client = { is_host: false, is_client: true };
+const both = { is_host: true, is_client: true };
+
+describe('routes', () => {
+  const go = (hash: string, roles: typeof both) => guardRoute(parseRoute(hash), roles).page;
+
+  it('reads a job from the address', () => {
+    expect(parseRoute('#/jobs/fix-1')).toEqual({ page: 'job', name: 'fix-1' });
+  });
+
+  it('gives a host its machines and the way to become a client', () => {
+    for (const roles of [host, both]) {
+      expect(go('#/', roles)).toBe('machines');
+      expect(go('#/jobs', roles)).toBe('jobs');
+      expect(go('#/connect', roles)).toBe('connect');
+    }
+  });
+
+  it('keeps a client on its connection and settings', () => {
+    expect(go('#/', client)).toBe('connect');
+    expect(go('#/jobs', client)).toBe('connect');
+    expect(go('#/machines/a', client)).toBe('connect');
+    expect(go('#/settings', client)).toBe('settings');
+  });
+
+  it('asks for a role only when there is none', () => {
+    expect(go('#/machines', neither)).toBe('welcome');
+    expect(go('#/connect', neither)).toBe('connect');
+    expect(go('#/settings', neither)).toBe('settings');
+    for (const roles of [host, client, both]) expect(go('#/welcome', roles)).not.toBe('welcome');
+  });
+
+  it('lists in the sidebar what each role can open', () => {
+    expect(navPages(neither)).toEqual(['welcome', 'settings']);
+    expect(navPages(client)).toEqual(['connect', 'settings']);
+    expect(navPages(host)).toEqual(['machines', 'jobs', 'connect', 'settings']);
+    expect(navPages(both)).toEqual(['machines', 'jobs', 'connect', 'settings']);
+  });
 });
 
 it('keeps the token and removes it from the address bar', () => {

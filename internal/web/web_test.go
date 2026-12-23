@@ -173,7 +173,7 @@ func TestSettingsAndFirstPaint(t *testing.T) {
 	a.call("PUT", "/api/settings", `{"lang":"vi","theme":"dark"}`, nil)
 	var state stateView
 	a.call("GET", "/api/state", "", &state)
-	if state.Lang != "vi" || state.Theme != "dark" || state.Role != "" {
+	if state.Lang != "vi" || state.Theme != "dark" || state.IsHost || state.IsClient {
 		t.Fatalf("%+v", state)
 	}
 	page := string(personalize([]byte(`<html lang="en" data-theme="system">`), "vi", "dark"))
@@ -436,6 +436,33 @@ func TestJoinAndLeave(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 	a.call("POST", "/api/client/leave", "", nil)
+}
+
+func TestBothRoles(t *testing.T) {
+	a := newAPI(t)
+	pairing := &core.Pairing{HostID: "h-up", Host: "100.64.0.1", Alias: "mini"}
+	if err := (core.Config{Paired: pairing}).Save(); err != nil {
+		t.Fatal(err)
+	}
+	var state stateView
+	a.call("GET", "/api/state", "", &state)
+	if state.IsHost || !state.IsClient {
+		t.Fatalf("client: %+v", state)
+	}
+	a.call("POST", "/api/role", `{"role":"host"}`, nil)
+	a.call("GET", "/api/state", "", &state)
+	if !state.IsHost || !state.IsClient || state.Alias != "mini" || state.HostAddr != "100.64.0.1" {
+		t.Fatalf("both: %+v", state)
+	}
+	a.call("POST", "/api/invite", "", nil)
+	var own inviteView
+	a.call("GET", "/api/invite", "", &own)
+	for _, path := range []string{"/api/join/plan", "/api/join"} {
+		a.fails("POST", path, `{"invite":"`+own.Invite+`"}`, 400, "own_invite")
+	}
+	// Another host's invite is welcome on a host.
+	other := core.Invite{Addrs: []string{"100.64.0.2"}, Port: 1, Secret: make([]byte, 32), Expires: time.Now().Add(time.Minute).Unix()}.Encode()
+	a.call("POST", "/api/join/plan", `{"invite":"`+other+`"}`, nil)
 }
 
 func TestCancelJoin(t *testing.T) {

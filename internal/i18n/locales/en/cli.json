@@ -87,7 +87,7 @@
   "cli.join.ssh_on": "The SSH server is already on; it is not changed",
   "cli.join.state": "Store settings in {path}",
   "cli.join.warn_user": "The host will be able to run commands as your user. Only join a host you control.",
-  "cli.leave.confirm": "Remove the host's key, the Claude token and the background service from this machine?",
+  "cli.leave.confirm": "Remove the host's key, the Claude token it sent and the background service from this machine?",
   "cli.leave.done": "This machine has left its host.",
   "cli.logs.turn": "Turn {n} · {state}",
   "cli.ls.about": "DESCRIPTION",
