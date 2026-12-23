@@ -149,12 +149,31 @@ func (h *Host) RefreshRunning(ctx context.Context, jobs []JobRef) error {
 	return errors.Join(errs...)
 }
 
-// Run starts a new job on one destination.
-func (h *Host) Run(ctx context.Context, t Target, name, prompt string, worktree bool) (*core.JobInfo, error) {
+// startJob asks a machine to start a turn. With a model the operation has a
+// name of its own, so that a release unable to choose one refuses instead of
+// running on another.
+func startJob(ctx context.Context, m *Machine, req core.JobStart, info *core.JobInfo) (callInfo, error) {
+	op := "job.start"
+	if req.Model != "" {
+		op = "job.start_model"
+	}
+	sent, err := call(ctx, m, op, map[string]any{"job": req}, info)
+	if err != nil && req.Model != "" && core.AsError(err).Code == "unknown_op" {
+		err = core.E("model_unsupported", "machine", m.Alias)
+	}
+	return sent, err
+}
+
+// Run starts a new job on one destination. An empty model is the machine's own
+// default.
+func (h *Host) Run(ctx context.Context, t Target, name, prompt string, worktree bool, model string) (*core.JobInfo, error) {
 	if !core.ValidName(name) {
 		return nil, core.E("bad_name", "name", name)
 	}
-	req := core.JobStart{Name: name, Prompt: prompt, Worktree: worktree}
+	if err := core.CheckModel(model); err != nil {
+		return nil, err
+	}
+	req := core.JobStart{Name: name, Prompt: prompt, Worktree: worktree, Model: model}
 	ref := JobRef{Name: name, MachineID: t.Machine.ID, Prompt: firstLine(prompt), State: core.Running}
 	if t.Project != nil {
 		req.Dir, req.Allow, ref.Project = t.Project.Path, t.Project.Allow, t.Project.Name
@@ -163,7 +182,7 @@ func (h *Host) Run(ctx context.Context, t Target, name, prompt string, worktree 
 		return nil, err
 	}
 	var info core.JobInfo
-	if sent, err := call(ctx, t.Machine, "job.start", map[string]any{"job": req}, &info); err != nil {
+	if sent, err := startJob(ctx, t.Machine, req, &info); err != nil {
 		// A connection lost after sending may have started the job, so its name
 		// stays reserved then.
 		if !sent.sent || core.AsError(err).Code != "offline" {
@@ -187,8 +206,11 @@ func (h *Host) jobMachine(name string) (*Machine, error) {
 	return h.Store.Machine(ref.Machine)
 }
 
-// Reply adds a turn to a job.
-func (h *Host) Reply(ctx context.Context, name, prompt string) (*core.JobInfo, error) {
+// Reply adds a turn to a job. An empty model keeps the job's.
+func (h *Host) Reply(ctx context.Context, name, prompt, model string) (*core.JobInfo, error) {
+	if err := core.CheckModel(model); err != nil {
+		return nil, err
+	}
 	m, err := h.jobMachine(name)
 	if err != nil {
 		return nil, err
@@ -197,7 +219,8 @@ func (h *Host) Reply(ctx context.Context, name, prompt string) (*core.JobInfo, e
 		return nil, core.E("pending_removal", "name", m.Alias)
 	}
 	var info core.JobInfo
-	if err := Call(ctx, m, "job.start", map[string]any{"job": core.JobStart{Name: name, Prompt: prompt, Reply: true}}, &info); err != nil {
+	req := core.JobStart{Name: name, Prompt: prompt, Reply: true, Model: model}
+	if _, err := startJob(ctx, m, req, &info); err != nil {
 		return nil, err
 	}
 	_ = h.Store.SetJobState(name, info.State)

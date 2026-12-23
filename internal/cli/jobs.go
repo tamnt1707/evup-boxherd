@@ -15,6 +15,7 @@ type jobOutcome struct {
 	Machine string   `json:"machine"`
 	State   string   `json:"state,omitempty"`
 	Turn    int      `json:"turn,omitempty"`
+	Model   string   `json:"model,omitempty"`
 	Result  string   `json:"result,omitempty"`
 	Error   string   `json:"error,omitempty"`
 	Denials []string `json:"denials,omitempty"`
@@ -28,7 +29,7 @@ func outcomeOf(info *core.JobInfo, machine string) jobOutcome {
 	o := jobOutcome{Name: clean(info.Name), Machine: machine, State: clean(info.State)}
 	if n := len(info.Turns); n > 0 {
 		t := info.Turns[n-1]
-		o.Turn, o.Result, o.Error, o.Denials = t.N, t.Result, t.Error, t.Denials
+		o.Turn, o.Model, o.Result, o.Error, o.Denials = t.N, clean(t.Model), t.Result, t.Error, t.Denials
 	}
 	return o
 }
@@ -154,8 +155,12 @@ func cmdRun(a *app, f *flag.FlagSet) func([]string) error {
 	name := f.String("name", "", a.p.T("cli.flag.name"))
 	detach := f.Bool("detach", false, a.p.T("cli.flag.detach"))
 	worktree := f.Bool("worktree", false, a.p.T("cli.flag.worktree"))
+	model := f.String("model", "", a.p.T("cli.flag.model"))
 	return func(args []string) error {
 		target, prompt := args[0], args[1]
+		if err := core.CheckModel(*model); err != nil {
+			return err
+		}
 		return withHost(func(h *host.Host) error {
 			if *name == "" {
 				*name = host.NewJobName()
@@ -167,7 +172,7 @@ func cmdRun(a *app, f *flag.FlagSet) func([]string) error {
 			many := target[0] == '@'
 			outcomes := parallel(len(targets), func(i int) jobOutcome {
 				t := targets[i]
-				info, err := h.Run(a.ctx, t, names[i], prompt, *worktree)
+				info, err := h.Run(a.ctx, t, names[i], prompt, *worktree, *model)
 				if err != nil {
 					return a.failed(names[i], t.Machine.Alias, err)
 				}
@@ -206,9 +211,10 @@ func (a *app) waitAndReport(h *host.Host, name string) error {
 
 func cmdReply(a *app, f *flag.FlagSet) func([]string) error {
 	detach := f.Bool("detach", false, a.p.T("cli.flag.detach"))
+	model := f.String("model", "", a.p.T("cli.flag.model"))
 	return func(args []string) error {
 		return withHost(func(h *host.Host) error {
-			info, err := h.Reply(a.ctx, args[0], args[1])
+			info, err := h.Reply(a.ctx, args[0], args[1], *model)
 			if err != nil {
 				return err
 			}

@@ -108,10 +108,11 @@ type callInfo struct {
 // callTimeouts bound each operation, so that a machine that stops answering
 // cannot hang the host.
 var callTimeouts = map[string]time.Duration{
-	"status":    30 * time.Second,
-	"job.start": 90 * time.Second, // shorter than startGrace
-	"setup":     10 * time.Minute,
-	"leave":     2 * time.Minute, // it stops running jobs first
+	"status":          30 * time.Second,
+	"job.start":       90 * time.Second, // shorter than startGrace
+	"job.start_model": 90 * time.Second,
+	"setup":           10 * time.Minute,
+	"leave":           2 * time.Minute, // it stops running jobs first
 }
 
 const defaultCallTimeout = time.Minute

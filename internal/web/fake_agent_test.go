@@ -93,7 +93,10 @@ func (f *fakeClient) handle(req core.Request) (any, error) {
 		f.status.LoggedIn, f.status.Problem = true, ""
 		f.status.ClaudeVersion, f.status.ClaudePath = "2.1.300", "/usr/local/bin/claude"
 		return client.SetupResult{Path: f.status.ClaudePath, Version: f.status.ClaudeVersion}, nil
-	case "job.start":
+	case "job.start", "job.start_model":
+		if f.old && req.Op == "job.start_model" {
+			break
+		}
 		now := time.Now().UTC()
 		j := f.jobs[p.Job.Name]
 		if j == nil {

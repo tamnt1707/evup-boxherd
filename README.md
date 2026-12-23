@@ -136,8 +136,8 @@ understand the converted file.
 | `project add <alias>:<name> <path> [--allow tool]`, `project rm`, `project ls` | Registered directories |
 | `awake [<alias>] off\|jobs\|always` | Keep-awake mode (without an alias: this client) |
 | `token set\|clear\|status` | The shared Claude token on the host |
-| `run <target> "<prompt>" [--name j] [--detach] [--worktree]` | Start a job on `mini`, `mini:app` or `@tag` |
-| `reply <job> "<prompt>" [--detach]` | Continue the conversation |
+| `run <target> "<prompt>" [--name j] [--model m] [--detach] [--worktree]` | Start a job on `mini`, `mini:app` or `@tag` |
+| `reply <job> "<prompt>" [--model m] [--detach]` | Continue the conversation |
 | `jobs`, `logs <job> [--follow] [--turn n]`, `wait <job>`, `stop <job>` | Follow and control jobs |
 | `ui [--port n] [--no-open]` | Management UI |
 | `mcp` | MCP server on stdio, for [Claude Desktop](#claude-desktop-mcp) |
@@ -150,6 +150,11 @@ login instead, it runs `claude auth logout` there, which signs that user out of
 Claude Code outside Boxherd too. It asks first, and is refused while a job runs
 on that machine. After removing the shared token, a machine that also has its own
 login goes on using that one. It is not offered over MCP.
+
+`--model` takes `opus`, `sonnet`, `haiku` or `fable`, the aliases of
+`claude --model`. Without it `run` uses the machine's own default and `reply`
+keeps the job's model. A machine with an older Boxherd refuses a model rather
+than ignoring it. `run_job` and `reply_job` over MCP take `model` too.
 
 Every operating system is also a tag (`@linux`, `@darwin`). A tag starts one job
 per machine, named `<name>-<alias>`.
@@ -352,6 +357,10 @@ boxherd ui                          # giao diện web
 Không cần lời mời: chạy `boxherd accept` trên máy chủ (hoặc bật **Cho máy mới
 tìm thấy máy này** trong giao diện), rồi chạy `boxherd join` trên máy mới (hoặc
 mở **Kết nối**). Hai máy hiện một mã 6 số; chỉ xác nhận khi hai mã giống nhau.
+
+Chọn model: thêm `--model opus|sonnet|haiku|fable` vào `run` hoặc `reply` (MCP:
+tham số `model`). Không chọn thì `run` dùng mặc định của máy đó, `reply` giữ
+model của công việc. Máy chạy Boxherd cũ sẽ báo cần cập nhật chứ không bỏ qua.
 
 Đăng xuất Claude Code trên một máy: `boxherd logout mini`. Lệnh gỡ token dùng
 chung; nếu máy đó dùng đăng nhập riêng thì chạy `claude auth logout` ở đó, tức

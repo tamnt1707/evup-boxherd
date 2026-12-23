@@ -103,7 +103,9 @@ func dispatch(ctx context.Context, req core.Request) (any, error) {
 	case "checkdir":
 		dir, err := CheckDir(p.Path)
 		return map[string]string{"path": dir}, err
-	case "job.start":
+	// A release before models ignores one in "job.start". Asking for it by
+	// another name makes such a release say so.
+	case "job.start", "job.start_model":
 		return StartJob(p.Job)
 	case "job.get":
 		return GetJob(p.Name)

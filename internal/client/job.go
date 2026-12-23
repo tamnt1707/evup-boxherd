@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,6 +33,7 @@ type jobMeta struct {
 	Name    string    `json:"name"`
 	Dir     string    `json:"dir"`
 	Allow   []string  `json:"allow,omitempty"`
+	Model   string    `json:"model,omitempty"` // as last asked for
 	Created time.Time `json:"created"`
 }
 
@@ -187,6 +189,9 @@ func StartJob(req core.JobStart) (*core.JobInfo, error) {
 	if strings.TrimSpace(req.Prompt) == "" {
 		return nil, core.E("empty_prompt")
 	}
+	if err := core.CheckModel(req.Model); err != nil {
+		return nil, err
+	}
 	claude := FindClaude()
 	if claude == "" {
 		return nil, core.E("claude_missing")
@@ -238,6 +243,9 @@ func StartJob(req core.JobStart) (*core.JobInfo, error) {
 		}
 		m = jobMeta{Name: req.Name, Dir: dir, Allow: req.Allow, Created: time.Now().UTC()}
 	}
+	if req.Model != "" {
+		m.Model = req.Model
+	}
 	sum := sha256.Sum256([]byte(m.Dir))
 	dirLock, ok := lockWithin(core.Path("dirlocks", hex.EncodeToString(sum[:8])), lockRetry)
 	if !ok {
@@ -261,7 +269,7 @@ func StartJob(req core.JobStart) (*core.JobInfo, error) {
 	if err := core.WriteFile(filepath.Join(td, "prompt.txt"), []byte(req.Prompt), 0o600); err != nil {
 		return nil, err
 	}
-	if err := core.WriteJSON(filepath.Join(td, "turn.json"), core.Turn{N: n, State: core.Running, Started: time.Now().UTC()}); err != nil {
+	if err := core.WriteJSON(filepath.Join(td, "turn.json"), core.Turn{N: n, State: core.Running, Model: m.Model, Started: time.Now().UTC()}); err != nil {
 		return nil, err
 	}
 
@@ -333,10 +341,14 @@ func StopJob(name string) (*core.JobInfo, error) {
 	return GetJob(name)
 }
 
+// modelName is what a model Claude reports may look like.
+var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:@/\[\]-]{0,99}$`)
+
 type resultEvent struct {
 	Type      string `json:"type"`
 	Subtype   string `json:"subtype"`
 	SessionID string `json:"session_id"`
+	Model     string `json:"model"` // of the init event
 	IsError   bool   `json:"is_error"`
 	Result    string `json:"result"`
 	Denials   []struct {
@@ -346,7 +358,7 @@ type resultEvent struct {
 }
 
 // claudeArgs are the arguments of one turn. The prompt travels over stdin.
-func claudeArgs(allow []string, session string) []string {
+func claudeArgs(allow []string, session, model string) []string {
 	args := []string{"-p", "--output-format", "stream-json", "--verbose",
 		"--permission-mode", "acceptEdits", "--permission-prompts", "none"}
 	if len(allow) > 0 {
@@ -355,12 +367,15 @@ func claudeArgs(allow []string, session string) []string {
 	if session != "" {
 		args = append(args, "--resume", session)
 	}
+	if model != "" {
+		args = append(args, "--model", model)
+	}
 	return args
 }
 
 // recordEvents copies Claude's event stream into the turn's log, remembering
-// the session ID, and returns the result event if one arrived.
-func recordEvents(stream io.Reader, log io.Writer, job string) *resultEvent {
+// the session ID and the model, and returns the result event if one arrived.
+func recordEvents(stream io.Reader, log io.Writer, job string, model *string) *resultEvent {
 	var result *resultEvent
 	session := sessionID(job)
 	r := bufio.NewReader(stream)
@@ -374,6 +389,9 @@ func recordEvents(stream io.Reader, log io.Writer, job string) *resultEvent {
 				if ev.SessionID != "" && ev.SessionID != session {
 					session = ev.SessionID
 					_ = core.WriteFile(filepath.Join(jobDir(job), "session"), []byte(session), 0o600)
+				}
+				if ev.Type == "system" && ev.Subtype == "init" && modelName.MatchString(ev.Model) {
+					*model = ev.Model
 				}
 				if ev.Type == "result" {
 					result = &ev
@@ -478,7 +496,7 @@ func RunTurn(name string, n int) error {
 	defer events.Close()
 
 	claude := FindClaude()
-	cmd := exec.Command(claude, claudeArgs(m.Allow, sessionID(name))...)
+	cmd := exec.Command(claude, claudeArgs(m.Allow, sessionID(name), turn.Model)...)
 	var stderr bytes.Buffer
 	pr, pw := io.Pipe()
 	cmd.Env, cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = claudeEnv(claude), m.Dir, prompt, pw, &stderr
@@ -495,7 +513,8 @@ func RunTurn(name string, n int) error {
 	defer release()
 
 	read := make(chan *resultEvent, 1)
-	go func() { read <- recordEvents(pr, events, name) }()
+	// The turn is not touched again until the reader is done.
+	go func() { read <- recordEvents(pr, events, name, &turn.Model) }()
 	stopped, waitErr := supervise(cmd, sigs)
 	_ = pw.Close()
 	result := <-read

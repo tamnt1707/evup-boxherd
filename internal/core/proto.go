@@ -68,6 +68,7 @@ type Turn struct {
 	N        int       `json:"n"`
 	State    string    `json:"state"`
 	Prompt   string    `json:"prompt"`
+	Model    string    `json:"model,omitempty"` // what Claude said it ran on, else what was asked
 	Result   string    `json:"result,omitempty"`
 	Error    string    `json:"error,omitempty"`
 	Denials  []string  `json:"denials,omitempty"`
@@ -93,6 +94,7 @@ type JobStart struct {
 	Dir      string   `json:"dir,omitempty"`
 	Allow    []string `json:"allow,omitempty"`
 	Worktree bool     `json:"worktree,omitempty"`
+	Model    string   `json:"model,omitempty"` // "": the default, or on a reply the job's own
 	Reply    bool     `json:"reply,omitempty"`
 }
 

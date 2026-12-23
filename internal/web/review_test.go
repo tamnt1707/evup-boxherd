@@ -162,7 +162,7 @@ func TestAJobStillStartingIsNotMarkedLost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.Run(ctx, targets[0], "early", "hi", false); err != nil {
+	if _, err := h.Run(ctx, targets[0], "early", "hi", false, ""); err != nil {
 		t.Fatal(err)
 	}
 	if fake.count("job.get") == 0 {
@@ -181,7 +181,7 @@ func TestTheStateAJobStartedInIsKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.Run(context.Background(), targets[0], "quick", "hi", false); err != nil {
+	if _, err := h.Run(context.Background(), targets[0], "quick", "hi", false, ""); err != nil {
 		t.Fatal(err)
 	}
 	if ref, err := h.Store.Job("quick"); err != nil || ref.State != core.Failed {

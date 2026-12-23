@@ -41,7 +41,11 @@ func cmdLogs(a *app, f *flag.FlagSet) func([]string) error {
 // wrote them, one per line.
 func (a *app) printTurn(h *host.Host, job string, t core.Turn, follow bool) error {
 	if !a.json {
-		a.printf("%s", a.style(a.OutTTY, bold, a.p.T("cli.logs.turn", "n", t.N, "state", clean(a.p.T("cli.state."+t.State)))))
+		title := a.p.T("cli.logs.turn", "n", t.N, "state", clean(a.p.T("cli.state."+t.State)))
+		if t.Model != "" {
+			title += " · " + clean(t.Model)
+		}
+		a.printf("%s", a.style(a.OutTTY, bold, title))
 		a.printf("%s %s", a.style(a.OutTTY, blue, ">"), clean(t.Prompt))
 	}
 	running := t.State == core.Running

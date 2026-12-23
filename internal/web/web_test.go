@@ -234,6 +234,27 @@ func TestTokenIsNeverReturned(t *testing.T) {
 }
 
 // hostWith sets up a host with one reachable and one unreachable machine.
+func TestModelOfAJob(t *testing.T) {
+	a, fake := hostWith(t)
+	a.waitStatus("gpu", "ready")
+	a.fails("POST", "/api/jobs", `{"target":"gpu","prompt":"hi","name":"x","model":"gpt"}`, 400, "bad_model")
+
+	a.call("POST", "/api/jobs", `{"target":"gpu","prompt":"hi","name":"x","model":"sonnet"}`, nil)
+	if fake.count("job.start_model") != 1 || !strings.Contains(string(fake.params["job.start_model"]), `"model":"sonnet"`) {
+		t.Fatalf("%s", fake.params["job.start_model"])
+	}
+	a.fails("POST", "/api/jobs/x/reply", `{"prompt":"go on","model":"gpt"}`, 400, "bad_model")
+
+	// An older release would run it on another model without saying so.
+	fake.old = true
+	code, body := a.request("POST", "/api/jobs", `{"target":"gpu","prompt":"hi","name":"y","model":"opus"}`, nil)
+	if code == 200 || !strings.Contains(body, `"model_unsupported"`) || !strings.Contains(body, `"machine":"gpu"`) {
+		t.Fatalf("%d %s", code, body)
+	}
+	// Without a model it works as before, and the refused name is free.
+	a.call("POST", "/api/jobs", `{"target":"gpu","prompt":"hi","name":"y"}`, nil)
+}
+
 func TestLogout(t *testing.T) {
 	a, fake := hostWith(t)
 	a.waitStatus("gpu", "ready")

@@ -339,5 +339,8 @@
   "ui.claude.logout_busy": "Jobs are running there. Wait for them or stop them before logging out.",
   "ui.claude.logout_confirm": "Log out on {name}?",
   "ui.claude.logout_token": "The shared token is removed from that machine; the token stored here stays. Jobs cannot run there until it signs in again, unless the machine has its own Claude login.",
-  "ui.claude.logout_own": "Claude Code is signed out for that user on that machine, also outside Boxherd. Jobs cannot run there until it signs in again."
+  "ui.claude.logout_own": "Claude Code is signed out for that user on that machine, also outside Boxherd. Jobs cannot run there until it signs in again.",
+  "ui.model.label": "Model",
+  "ui.model.default": "Default (the machine’s own)",
+  "ui.model.keep": "Keep the job’s model"
 }

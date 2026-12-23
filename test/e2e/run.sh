@@ -163,6 +163,12 @@ expect "$(h 'boxherd logs talk')" "Turn 2"
 expect "$(h 'boxherd jobs')" mini:app
 expect "$(h 'boxherd run mini:app "hi" --name tree --worktree')" "first prompt was: hi"
 
+step "a model is chosen for a job and kept by a reply"
+expect "$(h 'boxherd run mini "hi" --name picked --model haiku --json')" '"model": "claude-haiku-test"'
+expect "$(h 'boxherd reply picked "more" --json')" '"model": "claude-haiku-test"'
+expect "$(h 'boxherd reply picked "more" --model opus --json')" '"model": "claude-opus-test"'
+expect "$(h 'boxherd run mini hi --model gpt --json' || true)" bad_model
+
 step "stop"
 h 'boxherd run mini "SLEEP" --name long --detach'
 expect "$(h 'boxherd ls')" "Working"

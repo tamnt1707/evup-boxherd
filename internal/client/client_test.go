@@ -87,12 +87,15 @@ func TestVersionLess(t *testing.T) {
 }
 
 func TestClaudeArgs(t *testing.T) {
-	got := claudeArgs(nil, "")
+	got := claudeArgs(nil, "", "")
 	if slices.Contains(got, "--resume") || slices.Contains(got, "--allowedTools") || slices.Contains(got, "--bare") || slices.Contains(got, "bypassPermissions") {
 		t.Errorf("args = %v", got)
 	}
-	got = claudeArgs([]string{"Read", "Edit"}, "s1")
-	if !strings.Contains(strings.Join(got, " "), "--allowedTools Read,Edit --resume s1") {
+	got = claudeArgs([]string{"Read", "Edit"}, "s1", "")
+	if !strings.Contains(strings.Join(got, " "), "--allowedTools Read,Edit --resume s1") || slices.Contains(got, "--model") {
+		t.Errorf("args = %v", got)
+	}
+	if got = claudeArgs(nil, "", "haiku"); !strings.Contains(strings.Join(got, " "), "--model haiku") {
 		t.Errorf("args = %v", got)
 	}
 }

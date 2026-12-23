@@ -76,12 +76,16 @@ func (s *server) postJob(r *http.Request) (any, error) {
 		Prompt   string `json:"prompt"`
 		Name     string `json:"name"`
 		Worktree bool   `json:"worktree"`
+		Model    string `json:"model"`
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(in.Prompt) == "" {
 		return nil, core.E("empty_prompt")
+	}
+	if err := core.CheckModel(in.Model); err != nil {
+		return nil, err
 	}
 	h, err := s.openHost()
 	if err != nil {
@@ -108,7 +112,7 @@ func (s *server) postJob(r *http.Request) (any, error) {
 			// A closed tab must not leave a job half started.
 			ctx, cancel := context.WithTimeout(s.ctx, time.Minute)
 			defer cancel()
-			_, errs[i] = h.Run(ctx, t, names[i], in.Prompt, in.Worktree)
+			_, errs[i] = h.Run(ctx, t, names[i], in.Prompt, in.Worktree, in.Model)
 		}()
 	}
 	wg.Wait()
@@ -176,6 +180,7 @@ func (s *server) getEvents(r *http.Request) (any, error) {
 func (s *server) postReply(r *http.Request) (any, error) {
 	var in struct {
 		Prompt string `json:"prompt"`
+		Model  string `json:"model"`
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
@@ -190,7 +195,7 @@ func (s *server) postReply(r *http.Request) (any, error) {
 	name := r.PathValue("name")
 	ctx, cancel := context.WithTimeout(s.ctx, time.Minute)
 	defer cancel()
-	info, err := h.Reply(ctx, name, in.Prompt)
+	info, err := h.Reply(ctx, name, in.Prompt, in.Model)
 	s.jobs.forget(name)
 	if err != nil {
 		return nil, err

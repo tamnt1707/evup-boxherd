@@ -42,7 +42,9 @@ esac
 
 session=""
 previous=""
+model=default
 for arg in "$@"; do
+	if [ "$previous" = "--model" ]; then model=$arg; fi
 	if [ "$previous" = "--resume" ]; then session=$arg; fi
 	previous=$arg
 done
@@ -50,7 +52,7 @@ if [ -z "$session" ]; then
 	session="session-$$"
 	echo "$prompt" >"$dir/$session"
 fi
-echo "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"$session\"}"
+echo "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"$session\",\"model\":\"claude-$model-test\"}"
 
 result() { # is_error, text, denials
 	echo "{\"type\":\"result\",\"subtype\":\"success\",\"session_id\":\"$session\",\"is_error\":$1,\"result\":\"$2\",\"permission_denials\":[$3]}"

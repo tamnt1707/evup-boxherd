@@ -67,15 +67,21 @@ describe('the reply box of a job', () => {
     prompt: 'p',
     result: 'r',
     started: '2026-01-01',
+    model: 'claude-opus-test',
   };
 
-  async function screen() {
-    vi.stubGlobal('fetch', (path: string) => {
+  async function screen(to?: string) {
+    const sent: { path: string; body: unknown }[] = [];
+    vi.stubGlobal('fetch', (path: string, init: RequestInit = {}) => {
+      if (init.method === 'POST')
+        sent.push({ path, body: JSON.parse((init.body as string | undefined) ?? 'null') });
       const body =
         path === '/api/jobs/fix'
           ? { ref, job: { state: 'done', dir: '/d', turns: [turn] } }
           : path === '/api/jobs'
-            ? { jobs: [ref] }
+            ? init.method === 'POST'
+              ? { started: ['fix'], failed: [] }
+              : { jobs: [ref] }
             : { machines: [{ alias: 'a', projects: [], tags: [], os: 'linux' }] };
       return Promise.resolve({ ok: true, status: 200, json: () => body });
     });
@@ -93,20 +99,69 @@ describe('the reply box of a job', () => {
       fail: () => undefined,
       navigate: () => undefined,
     } as unknown as App;
-    const view = jobsView(app, { page: 'jobs' });
+    const view = jobsView(app, to ? { page: 'jobs', to } : { page: 'jobs' });
     made.push(view);
     const poll = async () => {
       await view.poll?.();
       render();
     };
     await poll();
-    return { root };
+    return { root, poll, sent };
   }
+
+  const set = (el: HTMLSelectElement | HTMLTextAreaElement | null, value: string) => {
+    if (!el) throw new Error('no control');
+    el.value = value;
+    el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input'));
+  };
+  const submit = (el: Element | null) =>
+    el?.closest('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+  const settle = () => new Promise((done) => setTimeout(done, 0));
 
   it('stands apart from the conversation, which is what scrolls', async () => {
     const { root } = await screen();
     expect(root.querySelector('.pane-detail.chat[data-follow]')).not.toBeNull();
     expect(root.querySelector('.composer #reply')).not.toBeNull();
     expect(root.querySelector('.composer .turn')).toBeNull();
+  });
+
+  it('shows the model of a turn', async () => {
+    const { root } = await screen();
+    expect(root.querySelector('.turn:not(.you)')?.textContent).toContain('claude-opus-test');
+  });
+
+  it('keeps the job’s model unless another is chosen', async () => {
+    const { root, poll, sent } = await screen();
+    const model = () => root.querySelector<HTMLSelectElement>('#reply-model');
+    expect([...(model()?.options ?? [])].map((o) => o.value)).toEqual([
+      '',
+      'opus',
+      'sonnet',
+      'haiku',
+      'fable',
+    ]);
+    expect(model()?.options[0]?.textContent).toBe(en['ui.model.keep']);
+    set(root.querySelector<HTMLTextAreaElement>('#reply'), 'go on');
+    set(model(), 'haiku');
+    await poll();
+    expect(model()?.value).toBe('haiku');
+    expect(root.querySelector<HTMLTextAreaElement>('#reply')?.value).toBe('go on');
+    submit(model());
+    await settle();
+    expect(sent).toEqual([
+      { path: '/api/jobs/fix/reply', body: { prompt: 'go on', model: 'haiku' } },
+    ]);
+  });
+
+  it('offers the model of a new job, the machine’s own by default', async () => {
+    const { root, sent } = await screen('a');
+    const model = root.querySelector<HTMLSelectElement>('#model');
+    expect(model?.value).toBe('');
+    expect(model?.options[0]?.textContent).toBe(en['ui.model.default']);
+    set(model, 'sonnet');
+    set(root.querySelector<HTMLTextAreaElement>('#prompt'), 'do it');
+    submit(model);
+    await settle();
+    expect(sent[0]?.body).toMatchObject({ target: 'a', prompt: 'do it', model: 'sonnet' });
   });
 });

@@ -12,6 +12,7 @@ import {
   field,
   form,
   jobChip,
+  modelSelect,
   notice,
   spinner,
   textarea,
@@ -30,6 +31,7 @@ export function jobView(app: App, name: string): JobView {
   const reply = new Action(app);
   const stop = new Action(app);
   let prompt = '';
+  let model = '';
   let confirming = false;
   const path = `/api/jobs/${segment(name)}`;
 
@@ -123,7 +125,17 @@ export function jobView(app: App, name: string): JobView {
       h(
         'div',
         { class: 'turn stack-sm' },
-        h('div', { class: 'row between' }, h('h3', {}, t('ui.job.claude')), jobChip(turn.state)),
+        h(
+          'div',
+          { class: 'row between' },
+          h(
+            'h3',
+            {},
+            t('ui.job.claude'),
+            turn.model && h('span', { class: 'small muted' }, ` · ${turn.model}`),
+          ),
+          jobChip(turn.state),
+        ),
         answer(turn),
         turn.denials?.length
           ? notice(
@@ -184,8 +196,8 @@ export function jobView(app: App, name: string): JobView {
           form(
             () =>
               void reply.run(async () => {
-                await post(`${path}/reply`, { prompt });
-                prompt = '';
+                await post(`${path}/reply`, { prompt, model });
+                prompt = model = '';
                 await load();
               }),
             field(
@@ -197,7 +209,11 @@ export function jobView(app: App, name: string): JobView {
             errorNotice(reply.error),
             h(
               'div',
-              { 'data-key': 'send' },
+              { class: 'row between', 'data-key': 'send' },
+              modelSelect(model, 'ui.model.keep', (v) => (model = v), {
+                id: 'reply-model',
+                'aria-label': t('ui.model.label'),
+              }),
               h(
                 'button',
                 {

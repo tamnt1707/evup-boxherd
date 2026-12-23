@@ -198,6 +198,26 @@ export function select(
   );
 }
 
+/** The aliases `claude --model` takes; "" is what `fallback` names. */
+export const modelSelect = (
+  value: string,
+  fallback: UiKey,
+  onchange: (model: string) => void,
+  props: Props = {},
+): HTMLElement =>
+  select(
+    value,
+    [
+      ['', t(fallback)],
+      ['opus', 'Opus'],
+      ['sonnet', 'Sonnet'],
+      ['haiku', 'Haiku'],
+      ['fable', 'Fable'],
+    ],
+    onchange,
+    props,
+  );
+
 /** Keep awake as three buttons side by side. */
 export function awakeGroup(
   mode: AwakeMode,

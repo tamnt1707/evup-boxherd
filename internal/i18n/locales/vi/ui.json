@@ -339,5 +339,8 @@
   "ui.claude.logout_busy": "Máy đó đang chạy công việc. Đợi xong hoặc dừng công việc rồi mới đăng xuất.",
   "ui.claude.logout_confirm": "Đăng xuất trên {name}?",
   "ui.claude.logout_token": "Token dùng chung được gỡ khỏi máy đó; token lưu ở đây vẫn giữ. Máy đó không chạy được công việc cho đến khi đăng nhập lại, trừ khi nó có đăng nhập Claude riêng.",
-  "ui.claude.logout_own": "Claude Code bị đăng xuất với người dùng đó trên máy đó, kể cả ngoài Boxherd. Máy đó không chạy được công việc cho đến khi đăng nhập lại."
+  "ui.claude.logout_own": "Claude Code bị đăng xuất với người dùng đó trên máy đó, kể cả ngoài Boxherd. Máy đó không chạy được công việc cho đến khi đăng nhập lại.",
+  "ui.model.label": "Model",
+  "ui.model.default": "Mặc định (của máy đó)",
+  "ui.model.keep": "Giữ model của công việc"
 }

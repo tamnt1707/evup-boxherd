@@ -132,6 +132,7 @@ export interface Turn {
   n: number;
   state: JobState;
   prompt: string;
+  model?: string;
   result?: string;
   error?: string;
   denials?: string[];

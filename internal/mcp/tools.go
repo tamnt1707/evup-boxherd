@@ -110,6 +110,7 @@ type job struct {
 	Machine string   `json:"machine"`
 	State   string   `json:"state,omitempty"`
 	Turn    int      `json:"turn,omitempty"`
+	Model   string   `json:"model,omitempty"`
 	Result  string   `json:"result,omitempty"`
 	Error   string   `json:"error,omitempty"`
 	Denials []string `json:"denials,omitempty"`
@@ -121,7 +122,7 @@ func jobOf(info *core.JobInfo, alias string) job {
 	o := job{Name: info.Name, Machine: alias, State: info.State}
 	if n := len(info.Turns); n > 0 {
 		turn := info.Turns[n-1]
-		o.Turn, o.Result, o.Error = turn.N, head(turn.Result, maxResult), head(turn.Error, maxError)
+		o.Turn, o.Model, o.Result, o.Error = turn.N, turn.Model, head(turn.Result, maxResult), head(turn.Error, maxError)
 		for i, d := range turn.Denials {
 			if i == maxDenials {
 				o.Denials = append(o.Denials, fmt.Sprintf("[cut: %d more]", len(turn.Denials)-i))
@@ -138,6 +139,7 @@ type runInput struct {
 	Prompt   string `json:"prompt" jsonschema:"what Claude Code should do there"`
 	Name     string `json:"name,omitempty" jsonschema:"job name: lowercase letters, digits and hyphens; generated when empty"`
 	Worktree bool   `json:"worktree,omitempty" jsonschema:"work in a new git worktree of the project"`
+	Model    string `json:"model,omitempty" jsonschema:"opus, sonnet, haiku or fable; the machine's own default when empty"`
 }
 
 func (t *tools) runJob(ctx context.Context, h *host.Host, in runInput) (any, error) {
@@ -146,6 +148,9 @@ func (t *tools) runJob(ctx context.Context, h *host.Host, in runInput) (any, err
 	}
 	if in.Name == "" {
 		in.Name = host.NewJobName()
+	}
+	if err := core.CheckModel(in.Model); err != nil {
+		return nil, err
 	}
 	targets, names, err := h.PlanRun(in.Target, in.Name)
 	if err != nil {
@@ -157,7 +162,7 @@ func (t *tools) runJob(ctx context.Context, h *host.Host, in runInput) (any, err
 	for i, target := range targets {
 		wg.Go(func() {
 			// A cancelled request must not leave a job half started.
-			info, err := h.Run(context.WithoutCancel(ctx), target, names[i], in.Prompt, in.Worktree)
+			info, err := h.Run(context.WithoutCancel(ctx), target, names[i], in.Prompt, in.Worktree, in.Model)
 			if err != nil {
 				jobs[i], errs[i] = job{Name: names[i], Machine: target.Machine.Alias, Failure: t.failure(err)}, err
 				return
@@ -230,6 +235,7 @@ func (t *tools) waitJob(ctx context.Context, h *host.Host, in waitInput) (any, e
 type replyInput struct {
 	Name   string `json:"name" jsonschema:"job name"`
 	Prompt string `json:"prompt" jsonschema:"the next instruction"`
+	Model  string `json:"model,omitempty" jsonschema:"opus, sonnet, haiku or fable; keeps the job's model when empty"`
 }
 
 func (t *tools) replyJob(ctx context.Context, h *host.Host, in replyInput) (any, error) {
@@ -240,7 +246,7 @@ func (t *tools) replyJob(ctx context.Context, h *host.Host, in replyInput) (any,
 	if err != nil {
 		return nil, err
 	}
-	info, err := h.Reply(context.WithoutCancel(ctx), in.Name, in.Prompt)
+	info, err := h.Reply(context.WithoutCancel(ctx), in.Name, in.Prompt, in.Model)
 	if err != nil {
 		return nil, err
 	}

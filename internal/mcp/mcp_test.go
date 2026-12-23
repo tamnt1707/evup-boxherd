@@ -321,6 +321,16 @@ func TestJobs(t *testing.T) {
 			t.Errorf("%s", r.text)
 		}
 	}
+	ok(t, cs, "run_job", map[string]any{"target": "mini", "prompt": "hi", "name": "picked", "model": "haiku"})
+	if r := ok(t, cs, "wait_job", map[string]any{"name": "picked"}); !strings.Contains(r.text, "claude-haiku-test") {
+		t.Errorf("wait_job = %s", r.text)
+	}
+	ok(t, cs, "reply_job", map[string]any{"name": "picked", "prompt": "more", "model": "opus"})
+	if r := ok(t, cs, "wait_job", map[string]any{"name": "picked"}); !strings.Contains(r.text, "claude-opus-test") {
+		t.Errorf("wait_job = %s", r.text)
+	}
+	failsWith(t, cs, "bad_model", "run_job", map[string]any{"target": "mini", "prompt": "hi", "model": "gpt"})
+	failsWith(t, cs, "bad_model", "reply_job", map[string]any{"name": "picked", "prompt": "hi", "model": "-x"})
 	failsWith(t, cs, "unknown_job", "reply_job", map[string]any{"name": "nope", "prompt": "hi"})
 	failsWith(t, cs, "unknown_project", "run_job", map[string]any{"target": "mini:nope", "prompt": "hi"})
 	failsWith(t, cs, "bad_name", "run_job", map[string]any{"target": "mini", "prompt": "hi", "name": "Bad Name"})

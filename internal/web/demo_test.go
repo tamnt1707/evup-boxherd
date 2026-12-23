@@ -115,7 +115,7 @@ func seedDemo(t *testing.T, s *server) {
 		})
 	gpu.jobs["danh-gia"] = &core.JobInfo{Name: "danh-gia", State: core.Running, Dir: "/home/demo/code/siftlume",
 		Started: now.Add(-14 * time.Minute), SessionID: "s1", Turns: []core.Turn{
-			{N: 1, State: core.Done, Prompt: "Đọc mã nguồn và tóm tắt kiến trúc.", Started: now.Add(-40 * time.Minute),
+			{N: 1, State: core.Done, Model: "claude-opus-5-6", Prompt: "Đọc mã nguồn và tóm tắt kiến trúc.", Started: now.Add(-40 * time.Minute),
 				Finished: now.Add(-37 * time.Minute), Result: "Dự án gồm ba phần: bộ thu thập, bộ xếp hạng và giao diện web.\nPhần xếp hạng chưa có kiểm thử.",
 				Denials: []string{"Bash: rm -rf build/", "WebFetch: https://example.com/benchmark"}},
 			{N: 2, State: core.Running, Prompt: "Viết kiểm thử cho phần xếp hạng rồi chạy toàn bộ.", Started: now.Add(-14 * time.Minute)},

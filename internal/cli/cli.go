@@ -85,8 +85,8 @@ func commands() []command {
 		{"rm", "machines", "<alias> [--yes]", 1, 1, cmdRemove},
 		{"forget", "machines", "<alias> [--yes]", 1, 1, cmdForget},
 
-		{"run", "jobs", `<target> "<prompt>" [--name job] [--detach] [--worktree]`, 2, 2, cmdRun},
-		{"reply", "jobs", `<job> "<prompt>" [--detach]`, 2, 2, cmdReply},
+		{"run", "jobs", `<target> "<prompt>" [--name job] [--model m] [--detach] [--worktree]`, 2, 2, cmdRun},
+		{"reply", "jobs", `<job> "<prompt>" [--model m] [--detach]`, 2, 2, cmdReply},
 		{"jobs", "jobs", "", 0, 0, cmdJobs},
 		{"logs", "jobs", "<job> [--follow] [--turn n]", 1, 1, cmdLogs},
 		{"wait", "jobs", "<job>", 1, 1, cmdWait},

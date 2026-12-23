@@ -16,6 +16,7 @@ import {
   iconButton,
   input,
   mark,
+  modelSelect,
   notice,
   select,
   spinner,
@@ -50,7 +51,7 @@ export function jobsView(app: App, route: Route): View {
   // There was no job to show, so the form is shown. It stays when one appears,
   // rather than replacing what is being typed.
   let blank = false;
-  const draft = { target: '', prompt: '', name: '', worktree: false };
+  const draft = { target: '', prompt: '', name: '', model: '', worktree: false };
   const start = new Action(app);
 
   /** Opens the detail of the job that is selected now. */
@@ -139,6 +140,14 @@ export function jobsView(app: App, route: Route): View {
               'ui.jobs.prompt',
               'prompt',
               textarea(draft.prompt, (v) => (draft.prompt = v), { required: true, rows: 5 }),
+            ),
+            field(
+              'ui.model.label',
+              'model',
+              modelSelect(draft.model, 'ui.model.default', (v) => {
+                draft.model = v;
+                app.render();
+              }),
             ),
             field(
               'ui.jobs.name',
