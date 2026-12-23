@@ -51,7 +51,8 @@ func signer() (ssh.Signer, error) {
 	return ssh.ParsePrivateKey(b)
 }
 
-func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+// ShellQuote makes s a single argument of a POSIX shell.
+func ShellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 func dialSSH(ctx context.Context, m *Machine) (*ssh.Client, error) {
 	s, err := signer()
@@ -169,7 +170,7 @@ func call(ctx context.Context, m *Machine, op string, params, out any) (info cal
 	stdout, stderr := &cappedBuffer{max: maxReply}, &cappedBuffer{max: maxStderr}
 	session.Stdin, session.Stdout, session.Stderr = bytes.NewReader(body), stdout, stderr
 	info.sent = true
-	runErr := session.Run(shellQuote(m.Exe) + " agent")
+	runErr := session.Run(ShellQuote(m.Exe) + " agent")
 	if stdout.overflow {
 		return info, core.E("agent_failed", "name", m.Alias, "detail", "reply too large")
 	}

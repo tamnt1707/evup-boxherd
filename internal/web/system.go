@@ -2,11 +2,15 @@ package web
 
 import (
 	"context"
+	"errors"
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
+	"time"
 
 	"boxherd/internal/core"
+	"boxherd/internal/host"
 )
 
 // elevateCommand asks the desktop for administrator rights. The shell command is
@@ -31,6 +35,47 @@ func elevate(ctx context.Context, command string) error {
 	if err != nil {
 		return core.E("elevate_failed", "detail", strings.TrimSpace(string(out)))
 	}
+	return nil
+}
+
+// setupTokenCommand is what the Get a token button runs, and what the UI shows
+// when it cannot. It is fixed: nothing from a request reaches it.
+const setupTokenCommand = "claude setup-token"
+
+// terminalScriptLifetime is how long the terminal has to start the script.
+const terminalScriptLifetime = time.Minute
+
+// openTerminal runs "claude setup-token" in a terminal window, for the person to
+// sign in and copy the token. Boxherd does not see what it prints.
+func openTerminal(claude string) error {
+	return openInTerminal(context.Background(), runtime.GOOS, claude,
+		func(ctx context.Context, path string) error {
+			return exec.CommandContext(ctx, "/usr/bin/open", path).Run()
+		}, terminalScriptLifetime)
+}
+
+// openInTerminal writes a script that only this user can read and hands it to
+// open. A .command file needs no permission to control Terminal. The script
+// removes itself when it runs, and is removed after lifetime if it never does.
+func openInTerminal(ctx context.Context, goos, claude string,
+	open func(context.Context, string) error, lifetime time.Duration,
+) error {
+	if goos != "darwin" {
+		return errors.New("no terminal to open on " + goos)
+	}
+	path := core.Path("setup-token-" + core.RandomHex(8) + ".command")
+	script := "#!/bin/sh\nrm -f -- \"$0\"\nexec " + host.ShellQuote(claude) + " setup-token\n"
+	if err := core.WriteFile(path, []byte(script), 0o700); err != nil {
+		return err
+	}
+	remove := func() { _ = os.Remove(path) }
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := open(ctx, path); err != nil {
+		remove()
+		return err
+	}
+	time.AfterFunc(lifetime, remove)
 	return nil
 }
 

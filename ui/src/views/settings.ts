@@ -1,4 +1,4 @@
-import { put } from '../lib/api';
+import { post, put } from '../lib/api';
 import { h } from '../lib/dom';
 import { t } from '../lib/i18n';
 import type { Lang, Theme } from '../lib/types';
@@ -8,6 +8,9 @@ import { button, errorNotice, field, form, input, notice, segmented, select } fr
 export function settingsView(app: App): View {
   const preferences = new Action(app);
   const secret = new Action(app);
+  const terminal = new Action(app);
+  let launch: { opened: boolean; command: string } | undefined;
+  let copied = false;
   let token = '';
   let saved = false;
   // What was just picked, shown while it is being saved.
@@ -33,6 +36,44 @@ export function settingsView(app: App): View {
       saved = value !== '';
       await app.reload();
     });
+
+  const getToken = () =>
+    void terminal.run(async () => {
+      launch = undefined;
+      copied = false;
+      launch = await post<{ opened: boolean; command: string }>('/api/token/terminal');
+    });
+
+  const copy = async (command: string) => {
+    try {
+      await navigator.clipboard.writeText(command);
+      copied = true;
+    } catch {
+      // Without clipboard access the command stays selectable.
+    }
+    app.render();
+  };
+
+  const manual = (command: string) => [
+    h('p', { class: 'small', role: 'status' }, t('ui.settings.token_manual')),
+    h('pre', { class: 'command' }, command),
+    h(
+      'div',
+      {},
+      button(t(copied ? 'ui.app.copied' : 'ui.app.copy'), () => void copy(command)),
+    ),
+  ];
+
+  // The button, then what to do next. Keyed, so the form below is left alone.
+  const tokenGet = () =>
+    h(
+      'div',
+      { class: 'stack-sm', 'data-key': 'token-get' },
+      h('div', {}, button(t('ui.settings.token_get'), getToken, { disabled: terminal.busy })),
+      errorNotice(terminal.error),
+      launch?.opened && h('p', { class: 'small', role: 'status' }, t('ui.settings.token_opened')),
+      launch && !launch.opened && manual(launch.command),
+    );
 
   const themes: Theme[] = ['system', 'light', 'dark'];
 
@@ -93,6 +134,7 @@ export function settingsView(app: App): View {
                 t(app.state.has_token ? 'ui.settings.token_stored' : 'ui.settings.token_none'),
               ),
               errorNotice(secret.error),
+              tokenGet(),
               form(
                 () => storeToken(token),
                 field(

@@ -38,6 +38,7 @@ func (s *server) api() http.Handler {
 	handle("POST /api/role", s.postRole)
 	handle("PUT /api/settings", s.putSettings)
 	handle("PUT /api/token", s.putToken)
+	handle("POST /api/token/terminal", s.postTokenTerminal)
 
 	handle("GET /api/machines", s.getMachines)
 	handle("POST /api/machines/refresh", s.postRefresh)
@@ -218,4 +219,16 @@ func (s *server) putToken(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return ok, host.SetToken(in.Token)
+}
+
+// postTokenTerminal starts "claude setup-token" in a terminal on this machine.
+// It reads nothing from the request. When no terminal opens, the UI shows the
+// command instead.
+func (s *server) postTokenTerminal(*http.Request) (any, error) {
+	if _, err := s.openHost(); err != nil {
+		return nil, err
+	}
+	claude := s.sys.findClaude()
+	opened := claude != "" && s.sys.openTerminal(claude) == nil
+	return map[string]any{"opened": opened, "command": setupTokenCommand}, nil
 }

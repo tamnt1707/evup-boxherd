@@ -369,7 +369,7 @@ func TestHelpers(t *testing.T) {
 	if got := describe("plan9", "386", 0); got != "plan9 386" {
 		t.Error(got)
 	}
-	if got := shellQuote(`/a b/it's`); got != `'/a b/it'\''s'` {
+	if got := ShellQuote(`/a b/it's`); got != `'/a b/it'\''s'` {
 		t.Error(got)
 	}
 	if got := string(lastLine([]byte("Welcome!\n{\"ok\":true}\n"))); got != `{"ok":true}` {

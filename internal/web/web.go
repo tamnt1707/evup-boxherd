@@ -45,6 +45,8 @@ type system struct {
 	sshCommand   func() (string, error)
 	elevate      func(context.Context, string) error
 	systemLang   func() string
+	findClaude   func() string
+	openTerminal func(claude string) error
 }
 
 func realSystem() system {
@@ -55,6 +57,8 @@ func realSystem() system {
 		sshCommand:   client.SSHCommand,
 		elevate:      elevate,
 		systemLang:   i18n.Detect,
+		findClaude:   client.FindClaude,
+		openTerminal: openTerminal,
 	}
 }
 

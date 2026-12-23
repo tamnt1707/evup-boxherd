@@ -42,6 +42,9 @@ func fakeSystem() system {
 		sshCommand: func() (string, error) { return "systemctl enable --now ssh", nil },
 		elevate:    func(context.Context, string) error { return nil },
 		systemLang: func() string { return "en" },
+		findClaude: func() string { return "/fake/claude" },
+		// Tests must not open a window on the machine that runs them.
+		openTerminal: func(string) error { return nil },
 	}
 }
 
