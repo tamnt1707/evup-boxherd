@@ -1032,6 +1032,22 @@ pre.command {
 
 /* Dialogs and states */
 
+.steps {
+  padding-inline-start: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.steps p {
+  margin: 0 0 0.375rem;
+}
+
+.steps .line.code {
+  padding: 0;
+  gap: 0.5rem;
+}
+
 dialog {
   border: 1px solid var(--border);
   border-radius: 0.75rem;

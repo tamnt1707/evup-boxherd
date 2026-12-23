@@ -6,6 +6,10 @@
 import { t } from './i18n';
 import type { JobState } from './types';
 
+/** Installs the command on a macOS or Linux machine, from the latest release. */
+export const INSTALL_CLI =
+  'curl -fsSL https://raw.githubusercontent.com/tamnt1707/evup-boxherd/main/scripts/get.sh | sh';
+
 /** A terminal may obey these, even between quotes; line breaks and tabs stay. */
 // eslint-disable-next-line no-control-regex
 const CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;

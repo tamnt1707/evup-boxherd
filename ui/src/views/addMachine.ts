@@ -1,25 +1,29 @@
+import { INSTALL_CLI, quote } from '../lib/commands';
+import { Copier } from '../lib/copy';
 import { del, get, post, segment, toApiError } from '../lib/api';
 import { h, type Child } from '../lib/dom';
 import { countdown, untilNextSecond } from '../lib/format';
-import { errorText, t } from '../lib/i18n';
+import { errorText, t, type UiKey } from '../lib/i18n';
 import type { ApiError, Invite } from '../lib/types';
 import type { App } from '../lib/view';
-import { button, dialog, errorNotice, notice, textarea } from '../lib/widgets';
+import { button, dialog, errorNotice, notice } from '../lib/widgets';
 
 /** The "Add machine" dialog: one invite, its countdown and who used it. */
 export class AddMachine {
   open = false;
   private invite: Invite | undefined;
   private error: ApiError | undefined;
-  private copied = false;
   private tick: number | undefined;
+  private readonly copier: Copier;
 
-  constructor(private readonly app: App) {}
+  constructor(private readonly app: App) {
+    this.copier = new Copier(app);
+  }
 
   async start(): Promise<void> {
     this.open = true;
     this.invite = this.error = undefined;
-    this.copied = false;
+    this.copier.reset();
     this.app.render();
     try {
       this.invite = await post<Invite>('/api/invite');
@@ -54,6 +58,7 @@ export class AddMachine {
     return [
       h('h3', {}, t('ui.find.other')),
       ...findable.instructions(),
+      on && this.copier.row('find-join', 'boxherd join'),
       errorNotice(findable.action.error),
       h(
         'div',
@@ -63,17 +68,6 @@ export class AddMachine {
         }),
       ),
     ];
-  }
-
-  private async copy(text: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(text);
-      this.copied = true;
-    } catch {
-      // Without clipboard access the text stays selectable.
-      document.querySelector<HTMLTextAreaElement>('#invite')?.select();
-    }
-    this.app.render();
   }
 
   // The page redraws on its own beat, which is not the countdown's: redraw when
@@ -92,22 +86,25 @@ export class AddMachine {
     if (invite.active && invite.invite && invite.expires) {
       const code = invite.invite;
       if (Date.parse(invite.expires) > Date.now()) this.scheduleTick(invite.expires);
-      const box = textarea(code, () => undefined, {
-        id: 'invite',
-        class: 'mono',
-        readonly: true,
-        rows: 4,
-      });
+      const step = (key: UiKey, ...children: Child[]) =>
+        h('li', { 'data-key': key }, h('p', {}, t(key)), ...children);
       return [
-        h('ol', {}, h('li', {}, t('ui.add.step1')), h('li', {}, t('ui.add.step2'))),
-        h('div', { class: 'field' }, h('label', { for: 'invite' }, t('ui.add.invite')), box),
+        h(
+          'ol',
+          { class: 'steps' },
+          step('ui.add.step1', this.copier.row('install', INSTALL_CLI)),
+          step(
+            'ui.add.step2',
+            this.copier.row('join', `boxherd join ${quote(code)}`),
+            h('p', { class: 'small' }, t('ui.add.expires', { time: countdown(invite.expires) })),
+          ),
+          step('ui.add.step3'),
+        ),
+        h('p', { class: 'small', 'data-key': 'app' }, t('ui.add.app')),
         h(
           'div',
-          { class: 'row between' },
-          button(this.copied ? t('ui.app.copied') : t('ui.app.copy'), () => void this.copy(code), {
-            class: 'primary',
-          }),
-          h('span', { class: 'small' }, t('ui.add.expires', { time: countdown(invite.expires) })),
+          { class: 'row', 'data-key': 'invite' },
+          this.copier.button(code, 'ui.add.copy_invite'),
         ),
         h('p', { class: 'small muted' }, t('ui.add.secret')),
         h('p', { class: 'small', role: 'status' }, t('ui.add.waiting')),
