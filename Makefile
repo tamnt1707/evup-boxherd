@@ -10,13 +10,18 @@ APP_ENV    := CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=$(MACOS_MIN) \
 # background. Without this tag Wails leaves it opaque.
 APP_TAGS   := private_mac_apis
 TARGETS := darwin/arm64 darwin/amd64 linux/arm64 linux/amd64
+# The architecture the app and its disk image are built for: arm64 or amd64.
+APP_ARCH ?= $(shell go env GOARCH)
+# Every file of a release, apart from SHA256SUMS itself.
+RELEASE_ASSETS = $(subst /,-,$(TARGETS:%=boxherd-%)) \
+	Boxherd-$(VERSION)-arm64.dmg Boxherd-$(VERSION)-amd64.dmg
 GO_IMAGE   ?= golang:1.27
 LINT_IMAGE ?= golangci/golangci-lint:v2.16.0
 # Mount the sources read-only: containers must not write to the working tree.
 IN_DOCKER := docker run --rm -v '$(CURDIR)':/src:ro -w /src \
 	-v boxherd-gomod:/go/pkg/mod -v boxherd-gocache:/root/.cache
 
-.PHONY: all fmt fmt-check lint test ui ui-check build dist check e2e test-docker lint-docker install app app-install app-check dmg clean
+.PHONY: all fmt fmt-check lint test ui ui-check build dist check e2e test-docker lint-docker install app app-install app-check dmg checksums clean
 
 all: build
 
@@ -72,7 +77,7 @@ install: build
 app: ui
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
-	cd app && $(APP_ENV) go build -trimpath -tags production,$(APP_TAGS) -ldflags '$(LDFLAGS)' \
+	cd app && $(APP_ENV) GOARCH=$(APP_ARCH) go build -trimpath -tags production,$(APP_TAGS) -ldflags '$(LDFLAGS)' \
 		-o ../$(APP)/Contents/MacOS/Boxherd .
 	sed 's/__VERSION__/$(VERSION)/g' app/Info.plist > $(APP)/Contents/Info.plist
 	cp app/icon.icns $(APP)/Contents/Resources/icon.icns
@@ -83,16 +88,21 @@ app-install: app
 	rm -rf "$(HOME)/Applications/Boxherd.app"
 	ditto $(APP) "$(HOME)/Applications/Boxherd.app"
 
-# The drag-and-drop installer, for the architecture of this Mac. ditto and ln
-# overwrite what an earlier run staged; make clean removes it.
-DMG_STAGE := bin/dmg
+# The drag-and-drop installer, for APP_ARCH. The app is built where it is staged,
+# so bin/Boxherd.app is not touched. ln overwrites what an earlier run left.
+DMG_STAGE = bin/dmg-$(APP_ARCH)
 
-dmg: app
-	mkdir -p $(DMG_STAGE) dist
-	ditto $(APP) $(DMG_STAGE)/Boxherd.app
+dmg:
+	$(MAKE) app APP=$(DMG_STAGE)/Boxherd.app
+	mkdir -p dist
 	ln -sfn /Applications $(DMG_STAGE)/Applications
 	hdiutil create -volname Boxherd -srcfolder $(DMG_STAGE) -format UDZO -ov \
-		"dist/Boxherd-$(VERSION)-$$(cd app && go env GOARCH).dmg"
+		"dist/Boxherd-$(VERSION)-$(APP_ARCH).dmg"
+
+# The checksums of a release, over `make dist` and both disk images. It fails
+# when one of them is missing.
+checksums:
+	cd dist && shasum -a 256 $(RELEASE_ASSETS) > SHA256SUMS
 
 app-check:
 	cd app && $(APP_ENV) go test -tags $(APP_TAGS) ./... && $(APP_ENV) go vet -tags $(APP_TAGS) ./...

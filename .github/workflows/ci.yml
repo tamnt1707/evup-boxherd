@@ -35,6 +35,7 @@ jobs:
         with:
           name: boxherd
           path: dist/
+          if-no-files-found: error
 
   dmg:
     if: github.ref_type == 'tag'
@@ -50,12 +51,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 26
-      - name: disk image
-        run: make dmg VERSION="${GITHUB_REF_NAME#v}"
+      # The runner is Apple silicon; the Intel image is cross-compiled.
+      - name: disk images
+        run: |
+          make dmg VERSION="${GITHUB_REF_NAME#v}" APP_ARCH=arm64
+          make dmg VERSION="${GITHUB_REF_NAME#v}" APP_ARCH=amd64
       - uses: actions/upload-artifact@v4
         with:
           name: boxherd-dmg
           path: dist/*.dmg
+          if-no-files-found: error
 
   release:
     if: github.ref_type == 'tag'
@@ -64,10 +69,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+      # Also stops the release when an asset is missing.
+      - name: checksums
+        run: make checksums VERSION="${GITHUB_REF_NAME#v}"
       - name: publish the release
         env:
           GH_TOKEN: ${{ github.token }}
