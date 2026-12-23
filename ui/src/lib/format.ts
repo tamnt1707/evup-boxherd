@@ -42,6 +42,10 @@ export function ago(time: string, now = Date.now()): string {
 }
 
 export function countdown(until: string, now = Date.now()): string {
-  const s = Math.max(0, Math.round((Date.parse(until) - now) / 1000));
+  const s = Math.max(0, Math.ceil((Date.parse(until) - now) / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+/** Milliseconds until the figure of countdown(until) changes. */
+export const untilNextSecond = (until: string, now = Date.now()): number =>
+  (Date.parse(until) - now) % 1000 || 1000;

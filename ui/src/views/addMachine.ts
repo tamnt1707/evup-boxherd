@@ -1,6 +1,6 @@
 import { del, get, post, toApiError } from '../lib/api';
 import { h, type Child } from '../lib/dom';
-import { countdown } from '../lib/format';
+import { countdown, untilNextSecond } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
 import type { ApiError, Invite } from '../lib/types';
 import type { App } from '../lib/view';
@@ -12,6 +12,7 @@ export class AddMachine {
   private invite: Invite | undefined;
   private error: ApiError | undefined;
   private copied = false;
+  private tick: number | undefined;
 
   constructor(private readonly app: App) {}
 
@@ -55,12 +56,22 @@ export class AddMachine {
     this.app.render();
   }
 
+  // The page redraws on its own beat, which is not the countdown's: redraw when
+  // the next second is due, so that every figure stays for one second.
+  private scheduleTick(until: string): void {
+    window.clearTimeout(this.tick);
+    this.tick = window.setTimeout(() => {
+      if (this.open) this.app.render();
+    }, untilNextSecond(until));
+  }
+
   private body(): Child[] {
     const invite = this.invite;
     if (this.error) return [notice('error', errorText(this.error))];
     if (!invite) return [h('p', { role: 'status' }, t('ui.add.creating'))];
     if (invite.active && invite.invite && invite.expires) {
       const code = invite.invite;
+      if (Date.parse(invite.expires) > Date.now()) this.scheduleTick(invite.expires);
       const box = textarea(code, () => undefined, {
         id: 'invite',
         class: 'mono',
