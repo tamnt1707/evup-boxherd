@@ -14,6 +14,12 @@ Approved by the owner on 2026-12-23. Starts after `2026-12-23-mcp-server.md`.
 - Settings: group 1 language and theme. Group "Claude": row token state (dot and "Stored"/"Not set", Remove), row new token (field, Save), row "No token yet?" (Get a token; its fallback command and Copy stay reachable). Footer: usage limits and "only to machines you own". The Claude Desktop connection from the MCP work is a group in the same style, its JSON in a code row with Copy. Version as muted text under the last group.
 - Connect: one group with the invite field (about 2 lines tall) and "Review changes"; the how-to and the second-role warning (with a warning icon) as footer text. The later steps (review, manual SSH, progress, paired) use the same groups.
 
+## Balance (owner's feedback on the built app)
+
+- The page title sits too close to the top: give single-column pages about 56px above the title in the app window (40px in a browser), and line the title up across Settings, Connect and the role choice.
+- Too much empty space on both sides: the column grows with the window instead of staying narrow, `width: min(100% - 64px, 960px)`, centered. Rows keep their label left and control right; footer text stays at most 70 characters wide.
+- Check at the window's default 1100×760, at 780×480 and full screen (1728 wide): the margins look even and nothing feels lost.
+
 ## Global Constraints
 
 - No feature, API or behaviour change; every string in `en` and `vi`.
