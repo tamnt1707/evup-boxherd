@@ -206,6 +206,7 @@ func (c *Client) Env() []string {
 	env["BOXHERD_HOSTKEY_DIR"] = c.hostDir
 	env["ANTHROPIC_API_KEY"] = "sk-ant-api-must-not-reach-claude"
 	env["ANTHROPIC_AUTH_TOKEN"] = "must-not-reach-claude"
+	env["ANTHROPIC_BASE_URL"] = "https://must-not-reach-claude.invalid"
 	env[actAsBoxherd] = "1"
 	env["GORACE"] = "atexit_sleep_ms=0" // the race detector pauses every exit for a second
 	var out []string

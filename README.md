@@ -118,8 +118,9 @@ missing in one language.
   `.boxherd-bak` copy of the file as it was before Boxherd first changed it.
 - The Claude token travels over SSH on stdin, is stored with mode `0600`, and is
   given only to the Claude process. `ANTHROPIC_API_KEY` and
-  `ANTHROPIC_AUTH_TOKEN` are removed from it. Removing the file does not revoke
-  the token.
+  `ANTHROPIC_AUTH_TOKEN` are removed from it, and so is `ANTHROPIC_BASE_URL`
+  when the shared token is used, so the token is not sent to another endpoint.
+  Removing the file does not revoke the token.
 - Jobs run with `acceptEdits` and deny everything else that would need approval.
 - `claude -p` loads a project's hooks and MCP servers without asking: register
   only projects you trust.

@@ -28,6 +28,7 @@ func TestClaudeEnv(t *testing.T) {
 	isolate(t)
 	t.Setenv("ANTHROPIC_API_KEY", "a")
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "b")
+	t.Setenv("ANTHROPIC_BASE_URL", "https://other.example")
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "inherited")
 	get := func() map[string]string {
 		env := map[string]string{}
@@ -47,11 +48,17 @@ func TestClaudeEnv(t *testing.T) {
 	if env["CLAUDE_CODE_OAUTH_TOKEN"] != "inherited" || !strings.HasPrefix(env["PATH"], "/opt/c:") {
 		t.Errorf("env = %q %q", env["CLAUDE_CODE_OAUTH_TOKEN"], env["PATH"])
 	}
+	if env["ANTHROPIC_BASE_URL"] != "https://other.example" {
+		t.Error("ANTHROPIC_BASE_URL dropped from a machine using its own login")
+	}
 	if err := core.WriteFile(tokenPath(), []byte("shared\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := get()["CLAUDE_CODE_OAUTH_TOKEN"]; got != "shared" {
 		t.Errorf("token = %q, want the stored one", got)
+	}
+	if _, ok := get()["ANTHROPIC_BASE_URL"]; ok {
+		t.Error("ANTHROPIC_BASE_URL kept beside the shared token")
 	}
 }
 

@@ -64,6 +64,10 @@ func claudeEnv(claude string) []string {
 		switch k {
 		case "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN": // these outrank the subscription token
 			continue
+		case "ANTHROPIC_BASE_URL": // the shared token must not go to another endpoint
+			if hasToken {
+				continue
+			}
 		case "CLAUDE_CODE_OAUTH_TOKEN":
 			if hasToken {
 				continue
