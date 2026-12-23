@@ -27,6 +27,8 @@ export interface AppState extends Roles {
   version: string;
   alias: string;
   host_addr: string;
+  /** What this host calls itself to machines looking for one; only on a host. */
+  name?: string;
   /** How Claude Desktop connects to this machine; only on a host. */
   mcp?: { config: string; file: string };
   command?: CommandState;
@@ -162,14 +164,52 @@ export interface ClientView {
 export interface JoinPlan {
   alias: string;
   host_addrs: string[];
-  expires: string;
+  expires?: string;
   ssh_command: string;
+  /** The host's key is also accepted from this network's subnet. */
+  lan: boolean;
+}
+
+/** What a person compares before joining a host found on the network. */
+export interface Compare {
+  code: string;
+  host: string;
+  addr: string;
 }
 
 export interface JoinView {
   state: 'idle' | 'running' | 'done' | 'error';
   stage?: string;
   command?: string;
+  compare?: Compare;
   result?: { alias: string; warning?: ApiError };
   error?: ApiError;
+}
+
+/** A host that answered a search. */
+export interface FoundHost {
+  name: string;
+  host_id: string;
+  addr: string;
+  port: number;
+  tailscale: boolean;
+}
+
+/** A machine asking to join this host. */
+export interface JoinRequest {
+  id: string;
+  name: string;
+  addr: string;
+  code: string;
+  state: 'waiting' | 'approved' | 'paired' | 'failed' | 'rejected' | 'expired' | 'cancelled';
+  alias?: string;
+  error?: ApiError;
+}
+
+/** Whether this host can be found, and who asked to join. */
+export interface Discovery {
+  on: boolean;
+  expires?: string;
+  addresses: string[];
+  requests: JoinRequest[];
 }

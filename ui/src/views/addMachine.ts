@@ -4,7 +4,7 @@ import { countdown, untilNextSecond } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
 import type { ApiError, Invite } from '../lib/types';
 import type { App } from '../lib/view';
-import { button, dialog, notice, textarea } from '../lib/widgets';
+import { button, dialog, errorNotice, notice, textarea } from '../lib/widgets';
 
 /** The "Add machine" dialog: one invite, its countdown and who used it. */
 export class AddMachine {
@@ -13,13 +13,15 @@ export class AddMachine {
   private error: ApiError | undefined;
   private copied = false;
   private tick: number | undefined;
+  /** This dialog switched "let new machines find this one" on. */
+  private switchedOn = false;
 
   constructor(private readonly app: App) {}
 
   async start(): Promise<void> {
     this.open = true;
     this.invite = this.error = undefined;
-    this.copied = false;
+    this.copied = this.switchedOn = false;
     this.app.render();
     try {
       this.invite = await post<Invite>('/api/invite');
@@ -42,8 +44,33 @@ export class AddMachine {
     this.open = false;
     if (this.invite?.active) void del('/api/invite').catch(() => undefined);
     this.invite = undefined;
+    // What the dialog switched on, it switches off; a switch set in Settings stays.
+    if (this.switchedOn) this.app.findable.set(false);
+    this.switchedOn = false;
     this.app.render();
   };
+
+  private found(): Child[] {
+    const { findable } = this.app;
+    const on = findable.state.on;
+    return [
+      h('h3', {}, t('ui.find.other')),
+      ...findable.instructions(),
+      errorNotice(findable.action.error),
+      h(
+        'div',
+        { class: 'row', 'data-key': 'find' },
+        button(
+          t(on ? 'ui.find.stop' : 'ui.find.start'),
+          () => {
+            this.switchedOn = !on;
+            findable.set(!on);
+          },
+          { disabled: findable.action.busy },
+        ),
+      ),
+    ];
+  }
 
   private async copy(text: string): Promise<void> {
     try {
@@ -126,6 +153,7 @@ export class AddMachine {
         t('ui.add.title'),
         this.close,
         ...this.body(),
+        ...this.found(),
         h('div', { class: 'row' }, button(t('ui.app.close'), this.close)),
       )
     );

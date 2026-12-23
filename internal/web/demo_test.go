@@ -23,6 +23,7 @@ import (
 	"boxherd/internal/client"
 	"boxherd/internal/core"
 	"boxherd/internal/host"
+	"boxherd/internal/pairing"
 )
 
 func TestDemo(t *testing.T) {
@@ -46,6 +47,12 @@ func TestDemo(t *testing.T) {
 	}
 	sys := fakeSystem()
 	sys.join = slowJoin(sys.join)
+	sys.scan = func(context.Context) []pairing.Found {
+		found := func(name, id, addr string, tailscale bool) pairing.Found {
+			return pairing.Found{Info: pairing.Info{Name: name, HostID: id, Version: "0.1.0"}, Addr: addr, Port: pairing.Port, Tailscale: tailscale}
+		}
+		return []pairing.Found{found("Máy bàn phòng làm việc", "h-desk", "100.101.12.7", true), found("studio", "h-studio", "192.168.1.20", false)}
+	}
 	status := sys.clientStatus
 	sys.clientStatus = func(ctx context.Context) *core.MachineStatus {
 		report := status(ctx)
@@ -150,6 +157,18 @@ type joinFunc = func(context.Context, client.JoinOptions) (*client.JoinResult, e
 // slowJoin stays in the manual step long enough to look at it.
 func slowJoin(next joinFunc) joinFunc {
 	return func(ctx context.Context, o client.JoinOptions) (*client.JoinResult, error) {
+		if o.Address != "" {
+			o.Stage("compare")
+			if err := o.Confirm(ctx, client.Compare{Code: "482913", Host: "studio", Addr: "192.168.1.20"}); err != nil {
+				return nil, core.E("cancelled")
+			}
+			o.Stage("waiting_approval")
+			select {
+			case <-ctx.Done():
+				return nil, core.E("cancelled")
+			case <-time.After(20 * time.Second):
+			}
+		}
 		for _, stage := range []string{"connecting", "enabling_ssh", "manual_ssh"} {
 			o.Stage(stage)
 			select {

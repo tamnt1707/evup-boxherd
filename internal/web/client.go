@@ -2,14 +2,15 @@ package web
 
 import (
 	"context"
+	"net"
 	"net/http"
-	"os"
-	"strings"
+	"net/netip"
 	"sync"
 	"time"
 
 	"boxherd/internal/client"
 	"boxherd/internal/core"
+	"boxherd/internal/pairing"
 )
 
 const clientMaxAge = 8 * time.Second
@@ -82,50 +83,96 @@ func (s *server) postLeave(*http.Request) (any, error) {
 type joinPlan struct {
 	Alias      string    `json:"alias"`
 	HostAddrs  []string  `json:"host_addrs"`
-	Expires    time.Time `json:"expires"`
-	SSHCommand string    `json:"ssh_command"` // "" when the SSH server is already on
+	Expires    time.Time `json:"expires,omitzero"` // of an invite
+	SSHCommand string    `json:"ssh_command"`      // "" when the SSH server is already on
+	// LAN is set when the host's key will also be accepted from this network's
+	// subnet.
+	LAN bool `json:"lan"`
+}
+
+// joinTarget is how to reach the host: the invite it gave, or its address.
+type joinTarget struct {
+	Invite  string `json:"invite"`
+	Address string `json:"address"`
+}
+
+// resolve checks the target and returns the address to dial, "" for an invite.
+func (t joinTarget) resolve() (address string, invite core.Invite, err error) {
+	if t.Address != "" {
+		address, ok := pairing.Target(t.Address, pairing.Local().Port)
+		if !ok || t.Invite != "" {
+			return "", invite, core.E("bad_address", "addr", t.Address)
+		}
+		return address, invite, nil
+	}
+	if invite, err = core.ParseInvite(t.Invite); err != nil {
+		return "", invite, err
+	}
+	if client.OwnInvite(invite) {
+		return "", invite, core.E("own_invite")
+	}
+	return "", invite, nil
 }
 
 // postJoinPlan lists what joining would change, before anything is changed.
 func (s *server) postJoinPlan(r *http.Request) (any, error) {
-	var in struct {
-		Invite string `json:"invite"`
-	}
+	var in joinTarget
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	invite, err := core.ParseInvite(in.Invite)
+	address, invite, err := in.resolve()
 	if err != nil {
 		return nil, err
 	}
-	expires := time.Unix(invite.Expires, 0).UTC()
-	if time.Now().After(expires) {
-		return nil, core.E("invite_expired")
+	plan := joinPlan{Alias: core.Slug(core.ComputerName())}
+	if address != "" {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil {
+			return nil, err
+		}
+		ip, err := netip.ParseAddr(host)
+		plan.HostAddrs, plan.LAN = []string{host}, err != nil || !pairing.IsTailscale(ip)
+	} else {
+		plan.Expires = time.Unix(invite.Expires, 0).UTC()
+		if time.Now().After(plan.Expires) {
+			return nil, core.E("invite_expired")
+		}
+		plan.HostAddrs, plan.LAN = invite.Addrs, !client.HasTailscale()
 	}
-	if client.OwnInvite(invite) {
-		return nil, core.E("own_invite")
-	}
-	command, err := s.sys.sshCommand()
-	if err != nil {
+	if plan.SSHCommand, err = s.sys.sshCommand(); err != nil {
 		return nil, err
 	}
-	name, _ := os.Hostname()
-	name, _, _ = strings.Cut(name, ".")
-	return joinPlan{Alias: core.Slug(name), HostAddrs: invite.Addrs, Expires: expires, SSHCommand: command}, nil
+	return plan, nil
 }
 
 type joinView struct {
 	State   string             `json:"state"` // idle, running, done, error
 	Stage   string             `json:"stage,omitempty"`
 	Command string             `json:"command,omitempty"` // for the manual SSH step
+	Compare *client.Compare    `json:"compare,omitempty"` // with a host found on the network
 	Result  *client.JoinResult `json:"result,omitempty"`
 	Error   *core.Error        `json:"error,omitempty"`
 }
 
 type joinState struct {
-	mu     sync.Mutex
-	view   joinView
-	cancel context.CancelFunc
+	mu        sync.Mutex
+	view      joinView
+	cancel    context.CancelFunc
+	confirmed chan struct{} // closed when the person says the codes match
+	done      chan struct{} // closed when the join has returned
+}
+
+// stop cancels a running join and returns a channel that closes when it has.
+func (j *joinState) stop() <-chan struct{} {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.done == nil {
+		done := make(chan struct{})
+		close(done)
+		return done
+	}
+	j.cancel()
+	return j.done
 }
 
 func (j *joinState) get() joinView {
@@ -139,8 +186,8 @@ func (j *joinState) get() joinView {
 
 func (s *server) postJoin(r *http.Request) (any, error) {
 	var in struct {
-		Invite string `json:"invite"`
-		Alias  string `json:"alias"`
+		joinTarget
+		Alias string `json:"alias"`
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
@@ -148,12 +195,9 @@ func (s *server) postJoin(r *http.Request) (any, error) {
 	if in.Alias != "" && !core.ValidName(in.Alias) {
 		return nil, core.E("bad_name", "name", in.Alias)
 	}
-	invite, err := core.ParseInvite(in.Invite)
+	address, _, err := in.resolve()
 	if err != nil {
 		return nil, err
-	}
-	if client.OwnInvite(invite) {
-		return nil, core.E("own_invite")
 	}
 	command, err := s.sys.sshCommand()
 	if err != nil {
@@ -168,16 +212,31 @@ func (s *server) postJoin(r *http.Request) (any, error) {
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 10*time.Minute)
 	j.view, j.cancel = joinView{State: "running", Stage: "connecting", Command: command}, cancel
+	confirmed, done := make(chan struct{}), make(chan struct{})
+	j.confirmed, j.done = confirmed, done
 	go func() {
+		defer close(done)
 		defer cancel()
 		result, err := s.sys.join(ctx, client.JoinOptions{
 			Invite:  in.Invite,
+			Address: address,
 			Alias:   in.Alias,
 			Elevate: s.sys.elevate,
 			Stage: func(stage string) {
 				j.mu.Lock()
 				defer j.mu.Unlock()
 				j.view.Stage = stage
+			},
+			Confirm: func(ctx context.Context, c client.Compare) error {
+				j.mu.Lock()
+				j.view.Compare = &c
+				j.mu.Unlock()
+				select {
+				case <-confirmed:
+					return nil
+				case <-ctx.Done():
+					return ctx.Err()
+				}
 			},
 		})
 		s.status.clear()
@@ -190,6 +249,28 @@ func (s *server) postJoin(r *http.Request) (any, error) {
 		j.view = joinView{State: "done", Stage: j.view.Stage, Result: result}
 	}()
 	return j.view, nil
+}
+
+// postJoinConfirm says that the host shows the same code. The code is sent
+// back, so that the answer cannot apply to a comparison the person has not seen.
+func (s *server) postJoinConfirm(r *http.Request) (any, error) {
+	var in struct {
+		Code string `json:"code"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	j := &s.join
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.view.State != "running" || j.view.Compare == nil || j.view.Compare.Code != in.Code {
+		return nil, core.E("request_gone")
+	}
+	if j.confirmed != nil {
+		close(j.confirmed)
+		j.confirmed = nil
+	}
+	return ok, nil
 }
 
 func (s *server) getJoin(*http.Request) (any, error) { return s.join.get(), nil }
@@ -205,4 +286,8 @@ func (s *server) deleteJoin(*http.Request) (any, error) {
 	}
 	j.view = joinView{}
 	return ok, nil
+}
+
+func (s *server) postScan(r *http.Request) (any, error) {
+	return map[string]any{"hosts": s.sys.scan(r.Context())}, nil
 }

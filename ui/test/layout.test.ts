@@ -5,6 +5,7 @@ import { h, morph } from '../src/lib/dom';
 import { setCatalog } from '../src/lib/i18n';
 import type { App, View } from '../src/lib/view';
 import { connectView } from '../src/views/connect';
+import { Findable } from '../src/views/findable';
 import { settingsView } from '../src/views/settings';
 
 beforeAll(() => setCatalog('en', en));
@@ -18,7 +19,11 @@ function mount(create: (app: App) => View, state: Record<string, unknown>) {
     render: () => morph(root, [h('div', {}, view.render())]),
     fail: () => undefined,
     reload: () => Promise.resolve(),
+    get findable() {
+      return findable;
+    },
   } as unknown as App;
+  const findable = new Findable(app);
   const view = create(app);
   app.render();
   return { root, app, view };
@@ -111,12 +116,14 @@ describe('connect: the review step', () => {
     const { root, app, view } = mount(connectView, { is_host: true, is_client: false });
     await view.poll?.();
     app.render();
-    root.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+    group(root, 'invite')
+      ?.querySelector('form')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }));
     await vi.waitFor(() => expect(group(root, 'changes')).not.toBeNull());
     const found = group(root, 'changes')?.querySelector('.box [data-key="warnings"]');
     expect(found?.textContent).toContain(en['ui.warn.dual']);
     expect(found?.querySelectorAll('svg')).toHaveLength(2);
-    const connect = root.querySelector('button[type="submit"]');
+    const connect = group(root, 'changes')?.querySelector('button[type="submit"]');
     const order = connect && found?.compareDocumentPosition(connect);
     expect((order ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

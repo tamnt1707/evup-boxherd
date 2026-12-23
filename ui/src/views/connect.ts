@@ -2,7 +2,7 @@ import { del, get, post, put } from '../lib/api';
 import { h, type Child } from '../lib/dom';
 import { since } from '../lib/format';
 import { errorText, t, type UiKey } from '../lib/i18n';
-import type { AwakeMode, ClientView, JoinPlan, JoinView } from '../lib/types';
+import type { AwakeMode, ClientView, FoundHost, JoinPlan, JoinView } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
 import {
   awakeGroup,
@@ -13,15 +13,20 @@ import {
   group,
   input,
   notice,
+  pairingCode,
   row,
   spinner,
   textarea,
   warning,
 } from '../lib/widgets';
 
-/** The stages Join reports. The SSH ones appear only when they are needed. */
-export function stagesFor(current: string, needsSSH: boolean): string[] {
+/**
+ * The stages Join reports. The SSH ones appear only when they are needed, and
+ * the two about the code only with a host found on the network.
+ */
+export function stagesFor(current: string, needsSSH: boolean, found = false): string[] {
   const out = ['connecting'];
+  if (found) out.push('compare', 'waiting_approval');
   // The manual step replaces the automatic one, which did not work.
   if (needsSSH) out.push(current === 'manual_ssh' ? 'manual_ssh' : 'enabling_ssh');
   out.push('verifying', 'service');
@@ -40,7 +45,11 @@ export function connectView(app: App): View {
   let plan: JoinPlan | undefined;
   let confirming = false;
   let chosen: AwakeMode | undefined;
-  const draft = { invite: '', alias: '' };
+  const draft = { invite: '', alias: '', address: '' };
+  // The address chosen, when not an invite.
+  let address = '';
+  let hosts: FoundHost[] | undefined;
+  const search = new Action(app);
   const review = new Action(app);
   const connect = new Action(app);
   const action = new Action(app);
@@ -50,15 +59,70 @@ export function connectView(app: App): View {
     join = await get<JoinView>('/api/join');
     view = await get<ClientView>('/api/client');
     if (before === 'running' && join.state === 'done') await app.reload();
+    if (hosts === undefined && !view.paired && join.state !== 'running') void scan();
   };
 
-  const reviewChanges = () =>
+  const scan = () =>
+    search.run(async () => {
+      hosts = [];
+      hosts = (await post<{ hosts?: FoundHost[] }>('/api/scan')).hosts ?? [];
+    });
+
+  const target = () => (address ? { address } : { invite: draft.invite.trim() });
+
+  const reviewChanges = (to = '') =>
     void review.run(async () => {
+      address = to;
       await del('/api/join');
       join = { state: 'idle' };
-      plan = await post<JoinPlan>('/api/join/plan', { invite: draft.invite.trim() });
+      plan = await post<JoinPlan>('/api/join/plan', target());
       draft.alias ||= plan.alias;
     });
+
+  const hostList = () =>
+    group(
+      'found',
+      {
+        title: t('ui.connect.found'),
+        footer: [errorNotice(search.error), address !== '' && errorNotice(review.error)],
+      },
+      search.busy && h('p', { class: 'pad muted', role: 'status' }, t('ui.connect.searching')),
+      !search.busy && hosts?.length === 0 && h('p', { class: 'pad muted' }, t('ui.connect.none')),
+      ...(hosts ?? []).map((f) =>
+        row(
+          `host-${f.host_id}`,
+          // Two hosts may have one name: the address tells them apart.
+          h(
+            'span',
+            { class: 'stack-sm' },
+            h('strong', {}, f.name),
+            h(
+              'span',
+              { class: 'small muted' },
+              `${f.addr} · ${f.tailscale ? 'Tailscale' : t('ui.connect.via_lan')}`,
+            ),
+          ),
+          button(
+            t('ui.connect.select'),
+            () =>
+              reviewChanges(f.addr.includes(':') ? `[${f.addr}]:${f.port}` : `${f.addr}:${f.port}`),
+            { 'aria-label': t('ui.connect.pick', { name: f.name }), disabled: review.busy },
+          ),
+        ),
+      ),
+      fieldRow(
+        'ui.connect.address',
+        'host-address',
+        input(draft.address, (v) => (draft.address = v), { required: true }),
+        { onsubmit: () => reviewChanges(draft.address.trim()) },
+        h('button', { type: 'submit', disabled: review.busy }, t('ui.connect.address_go')),
+      ),
+      h(
+        'div',
+        { class: 'line end', 'data-key': 'again' },
+        button(t('ui.connect.search'), () => void scan(), { disabled: search.busy }),
+      ),
+    );
 
   // Connecting from a host gives the other host a way to its machines.
   const dual = () => app.state.is_host && warning('dual', t('ui.warn.dual'));
@@ -67,11 +131,12 @@ export function connectView(app: App): View {
     group(
       'invite',
       {
-        onsubmit: reviewChanges,
+        title: t('ui.connect.invite_title'),
+        onsubmit: () => reviewChanges(),
         footer: [
           h('p', { id: 'invite-hint' }, t('ui.connect.invite_hint')),
           dual(),
-          errorNotice(review.error),
+          address === '' && errorNotice(review.error),
         ],
       },
       fieldRow(
@@ -103,16 +168,15 @@ export function connectView(app: App): View {
         title: t('ui.connect.changes'),
         onsubmit: () =>
           void connect.run(async () => {
-            join = await post<JoinView>('/api/join', {
-              invite: draft.invite.trim(),
-              alias: draft.alias.trim(),
-            });
+            join = await post<JoinView>('/api/join', { ...target(), alias: draft.alias.trim() });
           }),
         footer: [h('p', { id: 'alias-hint' }, t('ui.edit.alias_hint')), errorNotice(connect.error)],
       },
       ...[
         t(p.ssh_command ? 'ui.connect.change_ssh' : 'ui.connect.change_ssh_on'),
-        t('ui.connect.change_key', { addrs: p.host_addrs.join(', ') }),
+        t(p.lan ? 'ui.connect.change_key_lan' : 'ui.connect.change_key', {
+          addrs: p.host_addrs.join(', '),
+        }),
         t('ui.connect.change_service'),
         t('ui.connect.change_config'),
       ].map((text, i) => h('p', { class: 'pad', 'data-key': `change-${i}` }, text)),
@@ -149,6 +213,7 @@ export function connectView(app: App): View {
     const stages = stagesFor(
       current,
       Boolean(join.command) || current === 'enabling_ssh' || current === 'manual_ssh',
+      Boolean(join.compare),
     );
     const at = stages.indexOf(current);
     return group(
@@ -176,11 +241,41 @@ export function connectView(app: App): View {
         ),
       ),
       current === 'manual_ssh' && manual(),
+      join.compare && (current === 'compare' || current === 'waiting_approval') && codeCheck(),
       h(
         'div',
         { class: 'line end', 'data-key': 'cancel' },
         button(t('ui.connect.cancel'), () => void del('/api/join')),
       ),
+    );
+  };
+
+  const codeCheck = () => {
+    const c = join.compare;
+    if (!c) return false;
+    const asking = join.stage === 'compare';
+    return h(
+      'div',
+      { class: 'pad stack-sm', 'data-key': 'code' },
+      h('h3', {}, asking ? t('ui.connect.compare_title', { host: c.host }) : c.host),
+      h('p', { class: 'small muted' }, c.addr),
+      pairingCode(c.code),
+      h('p', {}, t(asking ? 'ui.connect.compare_body' : 'ui.connect.approval_body')),
+      errorNotice(action.error),
+      asking &&
+        h(
+          'div',
+          { class: 'row end' },
+          button(
+            t('ui.connect.compare_confirm'),
+            () =>
+              void action.run(async () => {
+                await post('/api/join/confirm', { code: c.code });
+                await load();
+              }),
+            { class: 'primary', disabled: action.busy },
+          ),
+        ),
     );
   };
 
@@ -304,13 +399,14 @@ export function connectView(app: App): View {
           { 'data-key': 'again' },
           button(t('ui.connect.again'), () => {
             plan = undefined;
+            hosts = undefined;
             void action.run(async () => {
               await del('/api/join');
               await load();
             });
           }),
         ),
-      plan ? changes(plan) : inviteForm(),
+      ...(plan ? [changes(plan)] : [hostList(), inviteForm()]),
     ];
   };
 
@@ -320,7 +416,8 @@ export function connectView(app: App): View {
       await post('/api/client/leave');
       await del('/api/join');
       plan = undefined;
-      draft.invite = '';
+      hosts = undefined;
+      draft.invite = draft.address = '';
       await app.reload();
       await load();
     });
@@ -348,7 +445,8 @@ export function connectView(app: App): View {
     ],
     poll: async () => {
       await load();
-      return join.state === 'running' ? 1000 : 4000;
+      // Until paired, a join may start at any moment, and a code must show at once.
+      return join.state !== 'running' && view?.paired ? 4000 : 1000;
     },
   };
 }

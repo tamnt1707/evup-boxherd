@@ -360,7 +360,15 @@ func TestOneRequestPerAddressAndAnExchangeBudget(t *testing.T) {
 		t.Errorf("second request from one address: %v", err)
 	}
 	first.Close()
-	h.request(t, Cancelled)
+	// The host notes a request a moment after the client has its code.
+	cancelled := func(n int) {
+		t.Helper()
+		eventually(t, "the request to close", func() bool {
+			all := h.Requests()
+			return len(all) == n && !slices.ContainsFunc(all, func(r Request) bool { return r.State != Cancelled })
+		})
+	}
+	cancelled(1)
 	// Trying over and over for a code that matches runs out.
 	made := 1
 	for range maxExchanges {
@@ -373,9 +381,7 @@ func TestOneRequestPerAddressAndAnExchangeBudget(t *testing.T) {
 		}
 		made++
 		o.Close()
-		eventually(t, "the request to close", func() bool {
-			return !slices.ContainsFunc(h.Requests(), func(r Request) bool { return r.State == Waiting })
-		})
+		cancelled(made)
 	}
 	if made != maxPerSource {
 		t.Errorf("%d exchanges from one address, want %d", made, maxPerSource)
@@ -579,5 +585,17 @@ func TestSubnetAndBroadcast(t *testing.T) {
 	t.Setenv("BOXHERD_DISCOVERY_PORT", "0")
 	if got := Local(); len(got.LAN) != 0 || got.Port != 0 || len(got.Tailscale) != 1 {
 		t.Errorf("Local = %+v", got)
+	}
+}
+
+func TestTarget(t *testing.T) {
+	for in, want := range map[string]string{
+		"100.64.0.2": "100.64.0.2:47771", "fd7a::1": "[fd7a::1]:47771", "10.0.0.1:99": "10.0.0.1:99",
+		"studio.local": "studio.local:47771", "studio.tail.ts.net:5": "studio.tail.ts.net:5",
+		"bh1.abc": "", "nonsense": "", "a b.local": "", "studio.local:0": "", "": "", "-x.local": "",
+	} {
+		if got, ok := Target(in, Port); got != want || ok != (want != "") {
+			t.Errorf("Target(%q) = %q, %v", in, got, ok)
+		}
 	}
 }

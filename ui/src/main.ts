@@ -7,6 +7,7 @@ import type { ApiError, AppState, JobRef, Lang, Machines, Roles } from './lib/ty
 import type { App, View } from './lib/view';
 import { button, notice, spinner } from './lib/widgets';
 import { connectView } from './views/connect';
+import { Findable } from './views/findable';
 import { jobsView } from './views/jobs';
 import { machinesView } from './views/machines';
 import { settingsView } from './views/settings';
@@ -57,7 +58,12 @@ const app: App = {
     Object.assign(counts, found);
   },
   fail,
+  get findable(): Findable {
+    return findable;
+  },
 };
+
+const findable = new Findable(app);
 
 function create(r: Route): View {
   switch (r.page) {
@@ -187,7 +193,8 @@ function page(): Node[] {
     },
     t('ui.app.skip'),
   );
-  return [skip, navigation(), content];
+  // Over whatever is shown: a machine asking to join does not wait for a screen.
+  return [skip, navigation(), content, findable.render()].filter((n) => n instanceof Node);
 }
 
 let opener: HTMLElement | undefined;
@@ -196,13 +203,13 @@ function render(): void {
   const wasOpen = Boolean(root.querySelector('dialog'));
   const focused = document.activeElement;
   morph(root, page());
-  const dialog = root.querySelector('dialog');
-  if (dialog && !dialog.open) {
+  const dialogs = [...root.querySelectorAll('dialog')];
+  for (const dialog of dialogs) {
+    if (dialog.open) continue;
     if (!wasOpen && focused instanceof HTMLElement) opener = focused;
     dialog.showModal();
-  } else if (!dialog && wasOpen) {
-    opener?.focus();
   }
+  if (dialogs.length === 0 && wasOpen) opener?.focus();
 }
 
 const isExpired = (): boolean => expired;
@@ -264,6 +271,7 @@ async function start(): Promise<void> {
     // A new session starts its screens again.
     shownSection = '';
     open();
+    void findable.watch();
     await countAll();
   } catch (error) {
     problem = toApiError(error);

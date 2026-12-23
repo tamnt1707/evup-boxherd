@@ -6,7 +6,9 @@ import (
 	"crypto/rand"
 	"net"
 	"net/netip"
+	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -142,3 +144,33 @@ func addrOf(a net.Addr) netip.Addr {
 
 // Address joins a host address with the discovery port.
 func Address(host string, port int) string { return net.JoinHostPort(host, strconv.Itoa(port)) }
+
+var (
+	inviteRE = regexp.MustCompile(`^bh[0-9]\.`)
+	hostRE   = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+\.?$`)
+)
+
+// Target reads a host's address as a person types it (an IP address or a name
+// with a dot, with or without a port) and adds port when none is given. An
+// invite is not an address.
+func Target(s string, port int) (string, bool) {
+	s = strings.TrimSpace(s)
+	if _, err := netip.ParseAddr(s); err == nil {
+		return Address(s, port), true
+	}
+	if ap, err := netip.ParseAddrPort(s); err == nil {
+		return ap.String(), true
+	}
+	host := s
+	if h, p, err := net.SplitHostPort(s); err == nil {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 1 || n > 65535 {
+			return "", false
+		}
+		host, port = h, n
+	}
+	if inviteRE.MatchString(host) || !hostRE.MatchString(host) {
+		return "", false
+	}
+	return Address(host, port), true
+}

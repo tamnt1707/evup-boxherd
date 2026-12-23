@@ -185,6 +185,7 @@
   "err.alias_taken": "The name \"{name}\" is already in use.",
   "err.already_paired": "This machine is already paired with another host ({host}). Run `boxherd leave` first.",
   "err.awake_refused": "The system refused to block sleep: {detail}",
+  "err.bad_address": "\"{addr}\" is not an address. Type an IP address, or a name such as studio.local.",
   "err.bad_awake": "Unknown keep-awake mode \"{mode}\". Use off, jobs or always.",
   "err.bad_dir": "Cannot use the directory {path}: {detail}",
   "err.bad_host": "The request came with an unexpected Host header.",

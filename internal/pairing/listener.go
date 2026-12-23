@@ -99,6 +99,7 @@ type Options struct {
 // Listener is a host that lets itself be found, for a while.
 type Listener struct {
 	Port    int
+	Addrs   []netip.Addr // it listens on
 	Expires time.Time
 
 	o      Options
@@ -106,6 +107,7 @@ type Listener struct {
 	cancel context.CancelFunc
 	done   chan struct{} // closed when nothing listens and no request is open
 	wg     sync.WaitGroup
+	closed chan struct{} // closed once the ports are free
 
 	mu        sync.Mutex
 	open      []interface{ Close() error }
@@ -136,7 +138,7 @@ func Listen(ctx context.Context, o Options) (*Listener, error) {
 	info.Name = CleanName(info.Name)
 	o.Info = info
 
-	l := &Listener{o: o, Port: o.Network.Port, Expires: time.Now().Add(o.TTL), done: make(chan struct{}),
+	l := &Listener{o: o, Port: o.Network.Port, Expires: time.Now().Add(o.TTL), done: make(chan struct{}), closed: make(chan struct{}),
 		conns: map[netip.Addr]int{}, exchanges: map[netip.Addr]int{}, changed: make(chan struct{}, 1)}
 	var accepting []net.Listener
 	var failure error
@@ -149,6 +151,7 @@ func Listen(ctx context.Context, o Options) (*Listener, error) {
 		l.Port = t.Addr().(*net.TCPAddr).Port
 		accepting = append(accepting, t)
 		l.open = append(l.open, t)
+		l.Addrs = append(l.Addrs, a)
 	}
 	if len(accepting) == 0 {
 		return nil, core.E("listen_failed", "detail", failure.Error())
@@ -166,6 +169,7 @@ func Listen(ctx context.Context, o Options) (*Listener, error) {
 			_ = c.Close()
 		}
 		l.mu.Unlock()
+		close(l.closed)
 		l.wg.Wait()
 		close(l.done)
 		l.notify()
@@ -518,6 +522,9 @@ func (l *Listener) Listening() bool { return l.ctx.Err() == nil }
 // Close stops listening and refuses the requests still waiting. A pairing
 // already approved by both sides carries on.
 func (l *Listener) Close() { l.cancel() }
+
+// Closed closes once nothing listens, while a pairing may still be going on.
+func (l *Listener) Closed() <-chan struct{} { return l.closed }
 
 // Done closes once nothing listens and every request has finished.
 func (l *Listener) Done() <-chan struct{} { return l.done }

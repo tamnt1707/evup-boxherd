@@ -299,17 +299,27 @@ export const warning = (key: string, text: string): HTMLElement =>
   );
 
 export function dialog(title: string, onclose: () => void, ...children: Child[]): HTMLElement {
+  return keyedDialog('dialog', title, onclose, ...children);
+}
+
+/** A dialog that may be open together with another one needs a key of its own. */
+export function keyedDialog(
+  key: string,
+  title: string,
+  onclose: () => void,
+  ...children: Child[]
+): HTMLElement {
   return h(
     'dialog',
     {
-      'data-key': 'dialog',
-      'aria-labelledby': 'dialog-title',
+      'data-key': key,
+      'aria-labelledby': `${key}-title`,
       oncancel: (e: Event) => {
         e.preventDefault();
         onclose();
       },
     },
-    h('div', { class: 'stack' }, h('h2', { id: 'dialog-title' }, title), ...children),
+    h('div', { class: 'stack' }, h('h2', { id: `${key}-title` }, title), ...children),
   );
 }
 
@@ -336,3 +346,7 @@ export function confirmDialog(
   el.setAttribute('aria-describedby', 'dialog-text');
   return el;
 }
+
+/** A six-digit code, in two halves, large enough to compare across a room. */
+export const pairingCode = (code: string): HTMLElement =>
+  h('p', { class: 'pairing-code' }, `${code.slice(0, 3)} ${code.slice(3)}`);

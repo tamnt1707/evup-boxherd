@@ -17,6 +17,7 @@ import (
 	"boxherd/internal/client"
 	"boxherd/internal/core"
 	"boxherd/internal/host"
+	"boxherd/internal/pairing"
 )
 
 const testAddr = "127.0.0.1:4321"
@@ -47,6 +48,7 @@ func fakeSystem() system {
 		clientStatus: func(context.Context) *core.MachineStatus {
 			return &core.MachineStatus{Version: "0.1.0", Service: true, LoggedIn: true, Awake: core.LoadConfig().Awake}
 		},
+		scan:       func(context.Context) []pairing.Found { return []pairing.Found{} },
 		sshCommand: func() (string, error) { return "systemctl enable --now ssh", nil },
 		elevate:    func(context.Context, string) error { return nil },
 		systemLang: func() string { return "en" },

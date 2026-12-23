@@ -2,6 +2,7 @@ import { toApiError } from './api';
 import type { Child } from './dom';
 import type { Route } from './router';
 import type { ApiError, AppState } from './types';
+import type { Findable } from '../views/findable';
 
 /** What a screen can ask of the application. */
 export interface App {
@@ -14,6 +15,8 @@ export interface App {
   tally(counts: { machines?: number; running?: number }): void;
   /** Reports an error that affects the whole app, such as an expired session. */
   fail(error: ApiError): void;
+  /** Whether this host can be found, shared by every screen. */
+  readonly findable: Findable;
 }
 
 export interface View {

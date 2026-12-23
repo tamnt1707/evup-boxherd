@@ -14,6 +14,7 @@ import (
 	"boxherd/internal/core"
 	"boxherd/internal/host"
 	"boxherd/internal/i18n"
+	"boxherd/internal/pairing"
 )
 
 // handlerFunc returns the response body, or an error with a stable code.
@@ -54,6 +55,10 @@ func (s *server) api() http.Handler {
 	handle("GET /api/invite", s.getInvite)
 	handle("DELETE /api/invite", s.deleteInvite)
 
+	handle("GET /api/discovery", s.getDiscovery)
+	handle("PUT /api/discovery", s.putDiscovery)
+	handle("POST /api/discovery/requests/{id}", s.postDecision)
+
 	handle("GET /api/jobs", s.getJobs)
 	handle("POST /api/jobs", s.postJob)
 	handle("GET /api/jobs/{name}", s.getJob)
@@ -67,7 +72,9 @@ func (s *server) api() http.Handler {
 	handle("GET /api/client", s.getClient)
 	handle("PUT /api/client/awake", s.putClientAwake)
 	handle("POST /api/client/leave", s.postLeave)
+	handle("POST /api/scan", s.postScan)
 	handle("POST /api/join/plan", s.postJoinPlan)
+	handle("POST /api/join/confirm", s.postJoinConfirm)
 	handle("POST /api/join", s.postJoin)
 	handle("GET /api/join", s.getJoin)
 	handle("DELETE /api/join", s.deleteJoin)
@@ -154,6 +161,8 @@ type stateView struct {
 	HostAddr   string `json:"host_addr"`
 	// MCP is how Claude Desktop connects to this machine; only a host has it.
 	MCP *mcpView `json:"mcp,omitempty"`
+	// Name is what this host calls itself to machines looking for one.
+	Name string `json:"name,omitempty"`
 	// Command is the boxherd command on PATH.
 	Command *commandView `json:"command,omitempty"`
 }
@@ -172,6 +181,9 @@ func (s *server) getState(*http.Request) (any, error) {
 	}
 	if command, _, err := s.sys.cli.inspect(); err == nil {
 		v.Command = &command
+	}
+	if cfg.IsHost() {
+		v.Name = host.Name()
 	}
 	if exe, err := os.Executable(); err == nil && cfg.IsHost() {
 		// Claude Desktop does not inherit this process's environment.
@@ -230,6 +242,7 @@ func (s *server) putSettings(r *http.Request) (any, error) {
 	var in struct {
 		Lang  *string `json:"lang"`
 		Theme *string `json:"theme"`
+		Name  *string `json:"name"` // of this host; "" means the computer's
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
@@ -248,6 +261,9 @@ func (s *server) putSettings(r *http.Request) (any, error) {
 	}
 	if in.Theme != nil {
 		cfg.Theme = *in.Theme
+	}
+	if in.Name != nil {
+		cfg.Name = pairing.CleanName(*in.Name)
 	}
 	return ok, cfg.Save()
 }

@@ -15,10 +15,13 @@ The spec is `HANDOFF.md`. Read this file first, then `README.md`.
   - macOS look: system colors, font and control sizes; in the app, an inset title bar and a translucent sidebar.
   - Dual role: a machine may be a host and the client of one other host. Separate tokens (`claude-token`, `client-claude-token`); old configurations are converted when read.
   - MCP server: `boxherd mcp` (stdio, on a host) lets Claude Desktop list machines and run, follow, continue and stop jobs; Settings shows the configuration to copy.
+- Finding a host without an invite (plan `2026-12-23-discovery.md`): `internal/pairing` (probes over Tailscale and UDP broadcast, commit-first X25519 exchange with a code both sides compare), `boxherd accept`, `boxherd join` without an invite, Settings/Add machine/Connect in the UI. A client without Tailscale also allows its subnet in `from=` on invite joins, so `scripts/docker-client.sh` needs no `BOXHERD_ADDRS`. Not security-reviewed by a second party yet.
 - The repository is on GitHub (`origin`: `tamnt1707/evup-boxherd`). GitHub Actions only builds (push to `main`) and releases (a `v*` tag: binaries and the `.dmg`). Tests and lint run locally: `make check`, `make e2e`. The release job has never run.
-- Last local check, after the dual role: `make check` (lint 0 issues, 130 UI tests), `make e2e`, `make app` and `make app-check` pass.
+- Last local check, after finding a host: `make check`, `make e2e` (includes a join by broadcast between two containers), `make app` and `make app-check` pass.
 
 ## Not verified yet
+
+- Finding a host on real machines: UDP broadcast on a macOS host (binding the subnet's broadcast address; only Linux was exercised), the macOS Local Network prompt and firewall prompt, `.local` names, `tailscale status --json` probing between real peers, a real Wi-Fi network.
 
 - Real machines (HANDOFF section 12): a Mac and a Linux box over Tailscale: join, Remote Login, LaunchAgent, systemd user service, `systemd-inhibit`, `setup` with a real `claude setup-token`.
 - Dual role: only containers, tests and the demo UI. Not tried on two real machines that manage each other, or on the owner's existing install.

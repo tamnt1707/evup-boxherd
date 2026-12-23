@@ -5,6 +5,7 @@ import { h, morph } from '../src/lib/dom';
 import { setCatalog } from '../src/lib/i18n';
 import type { App } from '../src/lib/view';
 import { AddMachine } from '../src/views/addMachine';
+import { Findable } from '../src/views/findable';
 
 beforeAll(() => setCatalog('en', en));
 afterEach(() => vi.unstubAllGlobals());
@@ -21,7 +22,11 @@ describe('the dialog after a machine has joined', () => {
       render: () => morph(root, [h('div', {}, add.render())]),
       fail: () => undefined,
       navigate,
+      get findable() {
+        return findable;
+      },
     } as unknown as App;
+    const findable = new Findable(app);
     const add = new AddMachine(app);
     await add.start();
 

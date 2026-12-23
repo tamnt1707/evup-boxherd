@@ -1003,3 +1003,12 @@ dialog::backdrop {
     display: inline-block;
   }
 }
+
+.pairing-code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: center;
+  user-select: text;
+}

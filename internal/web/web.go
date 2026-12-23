@@ -24,6 +24,7 @@ import (
 	"boxherd/internal/core"
 	"boxherd/internal/host"
 	"boxherd/internal/i18n"
+	"boxherd/internal/pairing"
 )
 
 //go:embed all:static
@@ -41,6 +42,7 @@ type Options struct {
 type system struct {
 	join         func(context.Context, client.JoinOptions) (*client.JoinResult, error)
 	leave        func() error
+	scan         func(context.Context) []pairing.Found
 	clientStatus func(context.Context) *core.MachineStatus
 	sshCommand   func() (string, error)
 	elevate      func(context.Context, string) error
@@ -54,6 +56,7 @@ func realSystem() system {
 	return system{
 		join:         client.Join,
 		leave:        client.Leave,
+		scan:         client.Scan,
 		clientStatus: client.Status,
 		sshCommand:   client.SSHCommand,
 		elevate:      elevate,
@@ -81,6 +84,7 @@ type server struct {
 	jobs    jobCache
 	ops     operations
 	invite  inviteState
+	find    findState
 	join    joinState
 	status  clientCache
 }
@@ -172,8 +176,24 @@ func openPrivately(open func(target string), url string) (remove func(), err err
 	return func() { _ = os.Remove(path) }, nil
 }
 
+// closeTimeout is how long closing waits for a pairing under way to finish or
+// to be undone.
+const closeTimeout = 5 * time.Second
+
 func (s *server) close() {
 	s.invite.cancel()
+	timeout := time.After(closeTimeout)
+	wait := func(done <-chan struct{}) {
+		select {
+		case <-done:
+		case <-timeout:
+		}
+	}
+	if l := s.find.get(); l != nil {
+		l.Close()
+		wait(l.Done())
+	}
+	wait(s.join.stop())
 	s.monitor.wait()
 	s.mu.Lock()
 	defer s.mu.Unlock()

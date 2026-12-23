@@ -8,7 +8,6 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -68,25 +67,9 @@ func (a *app) joinInvite(code, alias string, yes bool) error {
 	return a.join(client.JoinOptions{Invite: code, Alias: alias})
 }
 
-var inviteRE = regexp.MustCompile(`^bh[0-9]\.`)
-
-var hostNameRE = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+\.?$`)
-
 // hostAddress tells a host's address from an invite, and adds the discovery
 // port when none is given.
-func hostAddress(s string) (string, bool) {
-	port := pairing.Local().Port
-	if _, err := netip.ParseAddr(s); err == nil {
-		return pairing.Address(s, port), true
-	}
-	if ap, err := netip.ParseAddrPort(s); err == nil {
-		return ap.String(), true
-	}
-	if !inviteRE.MatchString(s) && hostNameRE.MatchString(s) {
-		return pairing.Address(s, port), true
-	}
-	return "", false
-}
+func hostAddress(s string) (string, bool) { return pairing.Target(s, pairing.Local().Port) }
 
 func (a *app) scan() []pairing.Found {
 	stop := a.progress(a.p.T("cli.join.scanning"))

@@ -3,7 +3,8 @@
 Manage your own macOS and Linux machines from one **host**, and hand work to
 Claude Code on the others (**clients**). One binary does both, and a machine may
 hold both roles. All control goes from the host to a client over SSH, on your
-[Tailscale](https://tailscale.com) network. The client opens no control port.
+[Tailscale](https://tailscale.com) network, or on your local network when the
+machine was added there. The client opens no control port.
 
 [Bắt đầu nhanh bằng tiếng Việt](#bắt-đầu-nhanh)
 
@@ -35,7 +36,9 @@ web UI has to be built first (`make ui`) to be embedded in the binary.
 `make dist` cross-compiles for `darwin` and `linux`, `arm64` and `amd64`, into
 `dist/`. To install a prebuilt binary: `scripts/install.sh dist/boxherd-linux-amd64`.
 
-Both sides need Tailscale, signed in to the same network. Clients also need an
+Tailscale, signed in to the same network on both sides, is recommended. Without
+it, a machine can be added and used over the local network (see
+[Without an invite](#without-an-invite)). Clients also need an
 SSH server: built into macOS (Remote Login), `openssh-server` on Linux.
 
 ## Quick start
@@ -60,6 +63,40 @@ boxherd reply fix "now update the changelog"
 
 `boxherd ui` opens the same controls in a browser, on `127.0.0.1` only.
 
+## Without an invite
+
+The new machine can look for the host instead, and the host approves it.
+
+```sh
+boxherd accept                # on the host: findable for 10 minutes
+boxherd join                  # on the new machine: pick the host by name
+boxherd join --list           # only list the hosts found
+boxherd join 192.168.1.20     # or name the host's address
+```
+
+In the UI, switch on **Let new machines find this one** (Settings, or the **Add
+machine** dialog; the host's name is set in Settings), then open **Connect** on
+the new machine. The app, `boxherd ui` or `boxherd accept` has to be running.
+
+Hosts are found among the online machines of your Tailscale network and by a
+broadcast on the local network, on port 47771 (TCP and UDP). A name proves
+nothing, so **both sides show a six-digit code**: confirm on each only when they
+are the same. Nothing changes on the new machine before both have confirmed.
+`--yes` does not skip this, and both commands need a terminal.
+
+- The host listens only while the switch is on, on its Tailscale and private
+  local addresses. It switches off after 10 minutes and after a restart. A probe
+  learns only the host's name, ID and version.
+- The codes come from an X25519 key exchange in which the new machine commits to
+  its key first, so someone in between cannot make both codes equal except by
+  luck. Requests are limited (one per address, three in all, 2 minutes each, 30
+  per switch-on), which keeps that chance near 30 in a million.
+- When the pairing goes over the local network, the host's key is also accepted
+  from that network's subnet, and the host records the machine as `<name>.local`
+  when that leads to it, else by its address. Host keys stay pinned. On a
+  network you share with strangers, prefer Tailscale.
+- On macOS the first use asks to allow access to the local network.
+
 ## Both roles on one machine
 
 A machine may manage others and, at the same time, be managed by **one** host:
@@ -83,6 +120,8 @@ understand the converted file.
 | `init` | Make this machine a host |
 | `invite [--ttl 10m]` | Create a single-use invite and wait for a machine |
 | `join <invite> [--alias x] [--yes]` | Pair this machine with a host |
+| `accept [--ttl 10m]` | Let new machines find this host, and approve them |
+| `join [<address>] [--alias x]`, `join --list` | Find a host on the network and join it |
 | `setup <alias> [--login]` | Install Claude Code; send the shared token, or log in on that machine |
 | `leave [--yes]` | Disconnect this machine; works without the host |
 | `ls [--watch] [--interval 3s]` | Every machine's status, latency, CPU, RAM and current job |
@@ -210,7 +249,8 @@ missing in one language.
   `boxherd setup` succeeds again.
 - What the host does is recorded in `~/.boxherd/activity.log`, without secrets.
 - The host's key is accepted only from the host's addresses, with forwarding
-  disabled. Host keys are pinned; a changed one is refused.
+  disabled. It is also accepted from the client's own subnet when the client has
+  no Tailscale, or was added without an invite over the local network. Host keys are pinned; a changed one is refused.
 - `authorized_keys` and `~/.ssh/config` get targeted edits, with a
   `.boxherd-bak` copy of the file as it was before Boxherd first changed it.
 - The Claude token travels over SSH on stdin, is stored with mode `0600`, and is
@@ -249,6 +289,9 @@ never touch your `~/.ssh`, `~/.boxherd` or service manager.
 
 Environment variables for tests and unusual setups: `BOXHERD_HOME` (state
 directory), `BOXHERD_ADDRS` (comma-separated addresses instead of Tailscale's),
+`BOXHERD_LAN` (comma-separated `address/bits` instead of the local subnets),
+`BOXHERD_PEERS` (addresses to look for hosts at instead of the Tailscale peers),
+`BOXHERD_DISCOVERY_PORT`,
 `BOXHERD_SSH_PORT`, `BOXHERD_HOSTKEY_DIR`, `BOXHERD_CLAUDE_INSTALL` (installer
 command), `BOXHERD_NO_SERVICE`.
 
@@ -258,12 +301,15 @@ A Linux container can stand in for a second machine (Docker and Tailscale
 needed, tested with OrbStack): `make build`, then
 `scripts/docker-client.sh up`, `scripts/docker-client.sh ui`, choose **Add
 machine**, and run `scripts/docker-client.sh join <invite>`. Remove it with
-`scripts/docker-client.sh down`. The host side uses your real `~/.boxherd`.
+`scripts/docker-client.sh down`. The host side uses your real `~/.boxherd`. The
+container has no Tailscale, so the host's key is also accepted from the Docker
+network it is on; no `BOXHERD_ADDRS` is needed.
 
 ## Bắt đầu nhanh
 
 Boxherd quản lý nhiều máy macOS/Linux của bạn từ một **máy chủ** và giao việc
-cho Claude Code trên các **máy khách**. Cả hai máy cần Tailscale.
+cho Claude Code trên các **máy khách**. Nên cài Tailscale trên cả hai máy; không
+có thì vẫn dùng được trong cùng mạng nội bộ.
 
 Cài lệnh `boxherd` trên mỗi máy, không cần ứng dụng (chỉ dùng được khi kho mã đã
 công khai và đã có bản phát hành):
@@ -290,6 +336,10 @@ boxherd run mini "kiểm tra dung lượng đĩa và báo lại" --name dia
 boxherd reply dia "dọn bớt file tạm"
 boxherd ui                          # giao diện web
 ```
+
+Không cần lời mời: chạy `boxherd accept` trên máy chủ (hoặc bật **Cho máy mới
+tìm thấy máy này** trong giao diện), rồi chạy `boxherd join` trên máy mới (hoặc
+mở **Kết nối**). Hai máy hiện một mã 6 số; chỉ xác nhận khi hai mã giống nhau.
 
 Thêm `--lang vi` để dùng tiếng Việt nếu hệ thống đang để tiếng Anh. Để ngắt một
 máy khách khỏi máy chủ, chạy `boxherd leave` ngay trên máy đó.

@@ -185,6 +185,7 @@
   "err.alias_taken": "Tên \"{name}\" đã được dùng.",
   "err.already_paired": "Máy này đã ghép với một máy chủ khác ({host}). Hãy chạy `boxherd leave` trước.",
   "err.awake_refused": "Hệ thống từ chối chặn chế độ ngủ: {detail}",
+  "err.bad_address": "\"{addr}\" không phải địa chỉ. Hãy nhập địa chỉ IP, hoặc tên như studio.local.",
   "err.bad_awake": "Chế độ giữ thức \"{mode}\" không hợp lệ. Dùng off, jobs hoặc always.",
   "err.bad_dir": "Không dùng được thư mục {path}: {detail}",
   "err.bad_host": "Yêu cầu có header Host không hợp lệ.",

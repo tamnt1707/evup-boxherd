@@ -54,7 +54,15 @@ describe('UI catalogs', () => {
       'ui.state.': ['running', 'done', 'failed', 'stopped', 'lost'],
       'ui.awake.': ['off', 'jobs', 'always'],
       'ui.settings.theme_': ['system', 'light', 'dark'],
-      'ui.connect.stage_': ['connecting', 'enabling_ssh', 'manual_ssh', 'verifying', 'service'],
+      'ui.connect.stage_': [
+        'connecting',
+        'compare',
+        'waiting_approval',
+        'enabling_ssh',
+        'manual_ssh',
+        'verifying',
+        'service',
+      ],
     };
     // A new template must be listed above.
     const templates = [...code.matchAll(/`(ui\.[\w.]*)\$\{/g)].map((m) => m[1] ?? '');
@@ -66,7 +74,16 @@ describe('UI catalogs', () => {
 
   it('has a translation for every error code of the web API', () => {
     const cli = read('en', 'cli.json');
-    const go = ['web.go', 'api.go', 'machines.go', 'ops.go', 'jobs.go', 'client.go', 'system.go']
+    const go = [
+      'web.go',
+      'api.go',
+      'machines.go',
+      'ops.go',
+      'jobs.go',
+      'client.go',
+      'system.go',
+      'discovery.go',
+    ]
       .map((f) => readFileSync(join(root, '..', 'internal', 'web', f), 'utf8'))
       .join('\n');
     const codes = [...go.matchAll(/core\.E\("(\w+)"/g)].map((m) => m[1] ?? '');

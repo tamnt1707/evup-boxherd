@@ -5,6 +5,7 @@ import { h, morph } from '../src/lib/dom';
 import { setCatalog } from '../src/lib/i18n';
 import type { CommandState } from '../src/lib/types';
 import type { App } from '../src/lib/view';
+import { Findable } from '../src/views/findable';
 import { settingsView } from '../src/views/settings';
 
 beforeAll(() => setCatalog('en', en));
@@ -33,7 +34,11 @@ function open(opened: boolean) {
     },
     fail: () => undefined,
     reload: () => Promise.resolve(),
+    get findable() {
+      return findable;
+    },
   } as unknown as App;
+  const findable = new Findable(app);
   const view = settingsView(app);
   app.render();
   const button = (text: string) =>
@@ -108,7 +113,11 @@ function withRoles(is_host: boolean, is_client: boolean) {
     fail: () => undefined,
     reload: () => Promise.resolve(),
     navigate: (hash: string) => went.push(hash),
+    get findable() {
+      return findable;
+    },
   } as unknown as App;
+  const findable = new Findable(app);
   const view = settingsView(app);
   app.render();
   const button = () =>
@@ -146,7 +155,11 @@ function withMCP(mcp?: { config: string; file: string }) {
     },
     fail: () => undefined,
     reload: () => Promise.resolve(),
+    get findable() {
+      return findable;
+    },
   } as unknown as App;
+  const findable = new Findable(app);
   const view = settingsView(app);
   app.render();
   return root;
@@ -196,7 +209,11 @@ function withCommand(command: CommandState, answer: { status: number; body: obje
       reloads++;
       return Promise.resolve();
     },
+    get findable() {
+      return findable;
+    },
   } as unknown as App;
+  const findable = new Findable(app);
   const view = settingsView(app);
   app.render();
   const button = (text: string) =>

@@ -20,6 +20,10 @@
 	<string>13.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<!-- A client looks for a host on the local network, and a host that the
+	     owner lets be found listens there. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Boxherd looks for your own machines on the local network, and lets a new one find this Mac while you allow it.</string>
 	<!-- The window loads the UI from 127.0.0.1 over plain HTTP. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
