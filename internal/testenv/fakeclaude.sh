@@ -66,6 +66,7 @@ case "$prompt" in
 	result false "woke up" ""
 	;;
 *DENY*) result false "partly done" '{"tool_name":"Bash","tool_input":{"command":"rm -rf build"}}' ;;
+*HUGE*) result false "$(head -c 100000 /dev/zero | tr '\0' a)END" "" ;;
 *LEAK*) result false "the token is $CLAUDE_CODE_OAUTH_TOKEN" "" ;;
 *)
 	echo '{"type":"assistant","message":{"content":[{"type":"text","text":"working on it"},{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}'

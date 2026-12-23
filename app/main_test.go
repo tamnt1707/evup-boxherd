@@ -25,6 +25,7 @@ func TestWantsWindow(t *testing.T) {
 		{[]string{"service"}, false},
 		{[]string{"job-run", "j", "1"}, false},
 		{[]string{"ui"}, false},
+		{[]string{"mcp"}, false}, // Claude Desktop starts it this way
 		{[]string{"--help"}, false},
 	} {
 		if got := wantsWindow(tc.args); got != tc.want {

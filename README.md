@@ -82,12 +82,46 @@ understand the converted file.
 | `reply <job> "<prompt>" [--detach]` | Continue the conversation |
 | `jobs`, `logs <job> [--follow] [--turn n]`, `wait <job>`, `stop <job>` | Follow and control jobs |
 | `ui [--port n] [--no-open]` | Management UI |
+| `mcp` | MCP server on stdio, for [Claude Desktop](#claude-desktop-mcp) |
 | `version`, `help [command]` | |
 
 `boxherd agent`, `service` and `job-run` are run by Boxherd itself.
 
 Every operating system is also a tag (`@linux`, `@darwin`). A tag starts one job
 per machine, named `<name>-<alias>`.
+
+## Claude Desktop (MCP)
+
+`boxherd mcp` lets an assistant hand work to your machines. It runs on the host,
+speaks the [Model Context Protocol](https://modelcontextprotocol.io) on stdin
+and stdout, and opens no network port. Add it to Claude Desktop's configuration
+(macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`,
+Linux: `~/.config/Claude/claude_desktop_config.json`), with the absolute path of
+your `boxherd`, then quit and reopen Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "boxherd": { "command": "/Users/you/.local/bin/boxherd", "args": ["mcp"] }
+  }
+}
+```
+
+| Tool | What it does |
+|---|---|
+| `list_machines` | Aliases, status, load, description, tags, projects and their allowed tools |
+| `run_job` | Start a job on `mini`, `mini:app` or `@tag`; returns at once |
+| `wait_job` | Wait at most 50 s for the state, answer and denied actions; call again while it is `running` |
+| `reply_job`, `stop_job` | Continue a conversation, stop a job |
+| `list_jobs`, `get_job_log` | Read; long output is cut, and says so |
+
+It cannot pair, rename or remove machines, register projects, or touch the token
+or settings, so an assistant cannot widen its own permissions. A removal you
+started on a machine that was offline is still finished when it lists machines
+or jobs, as `boxherd ls` does. Jobs it starts run on your machines with your
+Claude token, under the same rules as `boxherd run`, and are recorded in the
+activity log. What a job answers comes from that machine: review what the
+assistant does with it.
 
 ## Mac app
 

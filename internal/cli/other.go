@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"boxherd/internal/core"
+	"boxherd/internal/mcp"
 	"boxherd/internal/web"
 )
 
@@ -23,6 +24,12 @@ func cmdUI(a *app, f *flag.FlagSet) func([]string) error {
 			},
 		})
 	}
+}
+
+// cmdMCP serves the Model Context Protocol, for an assistant such as Claude
+// Desktop. Nothing but the protocol may be written to stdout.
+func cmdMCP(a *app, _ *flag.FlagSet) func([]string) error {
+	return func([]string) error { return mcp.Serve(a.ctx, a.In, a.Out, a.message) }
 }
 
 func cmdVersion(a *app, _ *flag.FlagSet) func([]string) error {

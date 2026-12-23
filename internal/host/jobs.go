@@ -2,9 +2,11 @@ package host
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"boxherd/internal/core"
@@ -81,6 +83,71 @@ func firstLine(s string) string {
 
 // NewJobName returns a readable unused name.
 func NewJobName() string { return "job-" + time.Now().Format("0102") + "-" + core.RandomHex(2) }
+
+// PlanRun resolves a target and names the job of each destination: a tag runs
+// one job per machine, named name-alias. Every name is checked first, so that a
+// bad one starts nothing.
+func (h *Host) PlanRun(target, name string) ([]Target, []string, error) {
+	targets, err := h.Resolve(target)
+	if err != nil {
+		return nil, nil, err
+	}
+	names := make([]string, len(targets))
+	for i, t := range targets {
+		names[i] = name
+		if strings.HasPrefix(target, "@") {
+			names[i] += "-" + t.Machine.Alias
+		}
+		if !core.ValidName(names[i]) {
+			return nil, nil, core.E("bad_name", "name", names[i])
+		}
+	}
+	return targets, names, nil
+}
+
+// StateError turns a finished job's state into the failure it stands for, or
+// nil. errText is what Claude reported.
+func StateError(state, name, machine, errText string) error {
+	switch state {
+	case core.Failed:
+		if core.IsAuthFailure(errText) {
+			return core.E("login_required", "machine", machine)
+		}
+		return core.E("job_failed", "name", name)
+	case core.Lost:
+		return core.E("job_lost", "name", name)
+	case core.Stopped:
+		return core.E("job_stopped", "name", name)
+	}
+	return nil
+}
+
+// RefreshRunning updates the jobs last seen running. A machine that cannot be
+// reached keeps its last known state.
+func (h *Host) RefreshRunning(ctx context.Context, jobs []JobRef) error {
+	errs := make([]error, len(jobs))
+	var wg sync.WaitGroup
+	for i := range jobs {
+		if jobs[i].State != core.Running {
+			continue
+		}
+		wg.Go(func() {
+			info, _, err := h.Job(ctx, jobs[i].Name)
+			switch {
+			case err == nil:
+				jobs[i].State = info.State
+			case core.AsError(err).Code == "unknown_job": // the machine never got it, or it was deleted there
+				lost, err := h.Store.MarkLost(jobs[i].Name)
+				if lost {
+					jobs[i].State = core.Lost
+				}
+				errs[i] = err
+			}
+		})
+	}
+	wg.Wait()
+	return errors.Join(errs...)
+}
 
 // Run starts a new job on one destination.
 func (h *Host) Run(ctx context.Context, t Target, name, prompt string, worktree bool) (*core.JobInfo, error) {

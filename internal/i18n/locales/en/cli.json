@@ -17,6 +17,7 @@
   "cli.cmd.leave": "Disconnect this machine from its host",
   "cli.cmd.logs": "Show what a job did",
   "cli.cmd.ls": "List machines with status and load",
+  "cli.cmd.mcp": "Let an assistant such as Claude Desktop hand work to your machines (MCP on stdio)",
   "cli.cmd.project": "Manage project directories on machines",
   "cli.cmd.rename": "Rename a machine",
   "cli.cmd.reply": "Continue a job's conversation",

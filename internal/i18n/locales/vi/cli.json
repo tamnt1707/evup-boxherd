@@ -17,6 +17,7 @@
   "cli.cmd.leave": "Ngắt máy này khỏi máy chủ",
   "cli.cmd.logs": "Xem job đã làm gì",
   "cli.cmd.ls": "Liệt kê máy cùng trạng thái và tải",
+  "cli.cmd.mcp": "Cho trợ lý như Claude Desktop giao việc cho các máy (MCP qua stdio)",
   "cli.cmd.project": "Quản lý thư mục dự án trên các máy",
   "cli.cmd.rename": "Đổi tên máy",
   "cli.cmd.reply": "Tiếp tục hội thoại của job",

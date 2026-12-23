@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"flag"
 	"sync"
 	"time"
@@ -34,22 +33,6 @@ func outcomeOf(info *core.JobInfo, machine string) jobOutcome {
 	return o
 }
 
-// stateError turns a finished job's state into the error that sets the exit code.
-func stateError(o jobOutcome) error {
-	switch o.State {
-	case core.Failed:
-		if core.IsAuthFailure(o.Error) {
-			return core.E("login_required", "machine", o.Machine)
-		}
-		return core.E("job_failed", "name", o.Name)
-	case core.Lost:
-		return core.E("job_lost", "name", o.Name)
-	case core.Stopped:
-		return core.E("job_stopped", "name", o.Name)
-	}
-	return nil
-}
-
 func (a *app) failed(name, machine string, err error) jobOutcome {
 	return jobOutcome{Name: name, Machine: machine, Failure: a.failure(err), err: err}
 }
@@ -67,7 +50,7 @@ func (a *app) await(h *host.Host, name, machine string) jobOutcome {
 		return a.failed(name, machine, err)
 	}
 	o := outcomeOf(info, machine)
-	o.err = stateError(o)
+	o.err = host.StateError(o.State, o.Name, o.Machine, o.Error)
 	return o
 }
 
@@ -174,31 +157,19 @@ func cmdRun(a *app, f *flag.FlagSet) func([]string) error {
 	return func(args []string) error {
 		target, prompt := args[0], args[1]
 		return withHost(func(h *host.Host) error {
-			targets, err := h.Resolve(target)
+			if *name == "" {
+				*name = host.NewJobName()
+			}
+			targets, names, err := h.PlanRun(target, *name)
 			if err != nil {
 				return err
 			}
 			many := target[0] == '@'
-			if *name == "" {
-				*name = host.NewJobName()
-			}
-			jobName := func(t host.Target) string {
-				if many { // one job per machine
-					return *name + "-" + t.Machine.Alias
-				}
-				return *name
-			}
-			// Check every name first, so a bad one starts nothing.
-			for _, t := range targets {
-				if !core.ValidName(jobName(t)) {
-					return core.E("bad_name", "name", jobName(t))
-				}
-			}
 			outcomes := parallel(len(targets), func(i int) jobOutcome {
 				t := targets[i]
-				info, err := h.Run(a.ctx, t, jobName(t), prompt, *worktree)
+				info, err := h.Run(a.ctx, t, names[i], prompt, *worktree)
 				if err != nil {
-					return a.failed(jobName(t), t.Machine.Alias, err)
+					return a.failed(names[i], t.Machine.Alias, err)
 				}
 				return outcomeOf(info, t.Machine.Alias)
 			})
@@ -278,33 +249,6 @@ func cmdStop(a *app, _ *flag.FlagSet) func([]string) error {
 	}
 }
 
-// refreshRunning updates the jobs last seen running. A machine that cannot be
-// reached keeps its last known state.
-func (a *app) refreshRunning(h *host.Host, jobs []host.JobRef) error {
-	errs := parallel(len(jobs), func(i int) error {
-		if jobs[i].State != core.Running {
-			return nil
-		}
-		info, _, err := h.Job(a.ctx, jobs[i].Name)
-		if err != nil {
-			switch core.AsError(err).Code {
-			case "offline":
-				return nil
-			case "unknown_job": // the machine never got it, or it was deleted there
-				lost, err := h.Store.MarkLost(jobs[i].Name)
-				if lost {
-					jobs[i].State = core.Lost
-				}
-				return err
-			}
-			return nil
-		}
-		jobs[i].State = info.State
-		return nil
-	})
-	return errors.Join(errs...)
-}
-
 func cmdJobs(a *app, _ *flag.FlagSet) func([]string) error {
 	return func([]string) error {
 		return withHost(func(h *host.Host) error {
@@ -315,7 +259,7 @@ func cmdJobs(a *app, _ *flag.FlagSet) func([]string) error {
 			if err != nil {
 				return err
 			}
-			if err := a.refreshRunning(h, jobs); err != nil {
+			if err := h.RefreshRunning(a.ctx, jobs); err != nil {
 				return err
 			}
 			return a.emit(jobs, func() {
