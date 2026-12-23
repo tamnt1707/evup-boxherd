@@ -54,4 +54,4 @@ README says so. Do not create a tag or release.
 ---
 
 - [x] Task 1: the Settings button, tests first. `make check && make app`. Commit.
-- [ ] Task 2: `scripts/get.sh` with a test against a local HTTP server or `file://` base URL (good install, bad checksum, missing release), and README (English and Vietnamese quick start). `make check`. Commit.
+- [x] Task 2: `scripts/get.sh` with a test against a local HTTP server or `file://` base URL (good install, bad checksum, missing release), and README (English and Vietnamese quick start). `make check`. Commit.

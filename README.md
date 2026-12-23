@@ -9,7 +9,21 @@ hold both roles. All control goes from the host to a client over SSH, on your
 
 ## Install
 
-On every machine (needs Go 1.27+, Node and pnpm to build):
+On every machine, the command line without the app (macOS or Linux, `arm64` or
+`amd64`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tamnt1707/evup-boxherd/main/scripts/get.sh | sh
+```
+
+This works once the repository is public and has a release; until then, build
+from source. The [script](scripts/get.sh) takes the latest release, checks it
+against its `SHA256SUMS` and installs `boxherd` in `/usr/local/bin` if you can
+write there, else in `~/.local/bin`. It never uses `sudo`. `BOXHERD_VERSION`
+picks a release and `BOXHERD_BIN_DIR` another directory; set them on the `sh`
+side of the pipe, as in `… | BOXHERD_VERSION=1.0.0 sh`.
+
+From source (needs Go 1.27+, Node and pnpm to build):
 
 ```sh
 scripts/install.sh  # builds the UI and the program, copies boxherd to ~/.local/bin
@@ -251,8 +265,17 @@ machine**, and run `scripts/docker-client.sh join <invite>`. Remove it with
 Boxherd quản lý nhiều máy macOS/Linux của bạn từ một **máy chủ** và giao việc
 cho Claude Code trên các **máy khách**. Cả hai máy cần Tailscale.
 
+Cài lệnh `boxherd` trên mỗi máy, không cần ứng dụng (chỉ dùng được khi kho mã đã
+công khai và đã có bản phát hành):
+
 ```sh
-make install                        # trên mỗi máy
+curl -fsSL https://raw.githubusercontent.com/tamnt1707/evup-boxherd/main/scripts/get.sh | sh
+```
+
+Nếu chưa, cài từ mã nguồn bằng `make install` (cần Go, Node và pnpm). Trên máy
+Mac đã có ứng dụng, dùng **Cài đặt → Dòng lệnh**.
+
+```sh
 
 boxherd init                        # trên máy chủ
 boxherd invite                      # in ra lệnh: boxherd join bh1.…
@@ -275,3 +298,9 @@ Một máy có thể vừa là máy chủ, vừa là máy khách của **một**
 `boxherd init` trên máy khách, hoặc `boxherd join` trên máy chủ). Khi đó ai kiểm
 soát máy chủ ở trên sẽ chạy được lệnh trên máy này, và từ đây trên các máy bạn
 đang quản lý.
+
+Boxherd dùng giấy phép [Apache 2.0](LICENSE).
+
+## License
+
+[Apache License 2.0](LICENSE). Copyright 2026 EvUp; see [NOTICE](NOTICE).
