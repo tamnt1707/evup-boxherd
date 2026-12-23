@@ -109,6 +109,14 @@ pre,
   text-decoration: none;
 }
 
+.nav .update-mark {
+  align-self: center;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
 .nav a:hover,
 .nav a[aria-current='page'] {
   background: var(--selection);

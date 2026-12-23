@@ -6,3 +6,4 @@
 export const AUTHOR = 'https://github.com/tamnt1707';
 export const SPONSOR = 'https://ko-fi.com/tamnt';
 export const SOURCE = 'https://github.com/tamnt1707/evup-boxherd';
+export const RELEASES = 'https://github.com/tamnt1707/evup-boxherd/releases/latest';

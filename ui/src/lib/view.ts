@@ -3,6 +3,7 @@ import type { Child } from './dom';
 import type { Route } from './router';
 import type { ApiError, AppState } from './types';
 import type { Findable } from '../views/findable';
+import type { Updates } from '../views/updates';
 
 /** What a screen can ask of the application. */
 export interface App {
@@ -17,6 +18,8 @@ export interface App {
   fail(error: ApiError): void;
   /** Whether this host can be found, shared by every screen. */
   readonly findable: Findable;
+  /** Newer releases, shared by Settings and the sidebar. */
+  readonly updates: Updates;
 }
 
 export interface View {

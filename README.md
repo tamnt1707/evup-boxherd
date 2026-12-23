@@ -43,6 +43,36 @@ else to `~/Applications`; quit Boxherd before updating it. The command goes to
 `BOXHERD_APP_DIR` and `BOXHERD_BIN_DIR` another directory; set them on the `sh`
 side of the pipe, as in `… | BOXHERD_VERSION=0.1.0 sh`.
 
+## Update
+
+**Settings → Software update** in the app or `boxherd ui` says whether a newer
+release exists, and **Update** installs it. From a terminal:
+
+```sh
+boxherd update            # asks first; --yes does not
+boxherd update --check    # only say whether there is a newer version
+```
+
+Boxherd asks GitHub for the latest release when Settings opens and once a day
+while it runs; **Check for updates automatically** switches the daily check off.
+Nothing is downloaded or installed until you ask. Only a newer version is
+installed, never an older one or a pre-release.
+
+The download must match the release's `SHA256SUMS`, and the new program must
+run and report that version; an app must also pass `codesign --verify` and have
+Boxherd's bundle identifier. The old one stays until the new one is in place.
+This trusts the GitHub account and HTTPS, as the install scripts do: releases
+are not signed. The app starts again by itself; `boxherd ui` and an app updated
+from a terminal have to be restarted. A background service that runs the updated
+program is restarted.
+
+Boxherd cannot update itself from a disk image, from the temporary copy macOS
+runs a downloaded app from, or in a folder you cannot write to. It then shows
+the install command to run. Each machine updates itself: updating the host does
+not update its clients. The app and a command installed by `get.sh` are updated
+separately. The first release with this feature has to be installed with the
+commands above.
+
 ## Quick start
 
 ```sh
@@ -143,6 +173,7 @@ understand the converted file.
 | `jobs`, `logs <job> [--follow] [--turn n]`, `wait <job>`, `stop <job>` | Follow and control jobs |
 | `ui [--port n] [--no-open]` | Management UI |
 | `mcp` | MCP server on stdio, for [Claude Desktop](#claude-desktop-mcp) |
+| `update [--check] [--yes]` | [Update](#update) Boxherd to the latest release; not offered over MCP |
 | `version`, `help [command]` | |
 
 `boxherd agent`, `service` and `job-run` are run by Boxherd itself.
@@ -317,7 +348,7 @@ directory), `BOXHERD_ADDRS` (comma-separated addresses instead of Tailscale's),
 `BOXHERD_PEERS` (addresses to look for hosts at instead of the Tailscale peers),
 `BOXHERD_DISCOVERY_PORT`,
 `BOXHERD_SSH_PORT`, `BOXHERD_HOSTKEY_DIR`, `BOXHERD_CLAUDE_INSTALL` (installer
-command), `BOXHERD_NO_SERVICE`.
+command), `BOXHERD_NO_SERVICE`, `BOXHERD_NO_UPDATE_CHECK` (no daily check).
 
 ### Try it on one computer
 

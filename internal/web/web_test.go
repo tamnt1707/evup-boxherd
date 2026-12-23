@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"boxherd/internal/core"
 	"boxherd/internal/host"
 	"boxherd/internal/pairing"
+	"boxherd/internal/update"
 )
 
 const testAddr = "127.0.0.1:4321"
@@ -32,6 +34,8 @@ func isolate(t testing.TB) {
 	t.Setenv("BOXHERD_LAN", "")
 	t.Setenv("BOXHERD_PEERS", "")
 	t.Setenv("BOXHERD_DISCOVERY_PORT", "0")
+	// Serve must not ask GitHub for a release.
+	t.Setenv("BOXHERD_NO_UPDATE_CHECK", "1")
 }
 
 func fakeSystem() system {
@@ -55,6 +59,13 @@ func fakeSystem() system {
 		findClaude: func() string { return "/fake/claude" },
 		// Tests must not open a window on the machine that runs them.
 		openTerminal: func([]string, ...string) error { return nil },
+		// Nor ask GitHub, or replace the test binary.
+		updater: func() *update.Client {
+			c := update.New()
+			c.API, c.Web = "http://127.0.0.1:1", "http://127.0.0.1:1"
+			c.Exe = func() (string, error) { return filepath.Join(os.Getenv("HOME"), "boxherd"), nil }
+			return c
+		},
 		// Nor touch the real command; isolate has moved HOME.
 		cli: commandSystem{
 			link:   filepath.Join(os.Getenv("HOME"), "usr", "bin", "boxherd"),
@@ -69,6 +80,8 @@ type api struct {
 	t *testing.T
 	s *server
 	h http.Handler
+	// stop ends the server before the test does.
+	stop func()
 }
 
 func newAPI(t *testing.T) *api {
@@ -79,11 +92,12 @@ func newAPI(t *testing.T) *api {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
+	stop := sync.OnceFunc(func() {
 		cancel()
 		s.close()
 	})
-	return &api{t, s, s.handler()}
+	t.Cleanup(stop)
+	return &api{t, s, s.handler(), stop}
 }
 
 func (a *api) request(method, path, body string, edit func(*http.Request)) (int, string) {

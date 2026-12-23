@@ -220,3 +220,21 @@ export interface Discovery {
   /** A join was refused for the number of attempts since it was switched on. */
   too_many?: boolean;
 }
+
+/** What is known about newer releases, and about an update under way. */
+export interface UpdateState {
+  current: string;
+  /** Whether the daily check is on. */
+  auto: boolean;
+  checked: boolean;
+  /** A newer version that is not installed yet. */
+  available?: string;
+  check_error?: ApiError;
+  /** Why this program cannot replace itself. */
+  blocked?: ApiError;
+  /** How an install failed. */
+  error?: ApiError;
+  stage?: 'downloading' | 'verifying' | 'installing';
+  installed?: string;
+  restart: 'relaunch' | 'app' | 'ui';
+}

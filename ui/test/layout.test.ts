@@ -22,6 +22,7 @@ function mount(create: (app: App) => View, state: Record<string, unknown>) {
     get findable() {
       return findable;
     },
+    updates: { render: () => false },
   } as unknown as App;
   const findable = new Findable(app);
   const view = create(app);

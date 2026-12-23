@@ -331,6 +331,7 @@ export function settingsView(app: App): View {
         app.state.mcp && claudeDesktop(app.state.mcp),
         app.state.command && commandLine(app.state.command),
         about(),
+        app.updates.render(),
       ),
     ],
   };

@@ -17,6 +17,8 @@ type Config struct {
 	Lang   string   `json:"lang,omitempty"`
 	Theme  string   `json:"theme,omitempty"`
 	Awake  string   `json:"awake,omitempty"`
+	// NoUpdateCheck switches off the daily check for a new release.
+	NoUpdateCheck bool `json:"no_update_check,omitempty"`
 }
 
 // Pairing is what a client knows about its host.

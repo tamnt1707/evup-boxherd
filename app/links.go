@@ -15,6 +15,7 @@ var links = []string{
 	"https://github.com/tamnt1707",
 	"https://ko-fi.com/tamnt",
 	"https://github.com/tamnt1707/evup-boxherd",
+	"https://github.com/tamnt1707/evup-boxherd/releases/latest",
 }
 
 // linkHandler receives the page's "open:<url>" messages. The webview opens no

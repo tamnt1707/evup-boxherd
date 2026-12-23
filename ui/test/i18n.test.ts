@@ -55,6 +55,7 @@ describe('UI catalogs', () => {
       'ui.awake.': ['off', 'jobs', 'always'],
       'ui.settings.theme_': ['system', 'light', 'dark'],
       'ui.claude.login_': ['token', 'own'],
+      'ui.settings.update_': ['downloading', 'verifying', 'installing'],
       'ui.connect.stage_': [
         'connecting',
         'compare',

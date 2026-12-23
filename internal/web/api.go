@@ -71,6 +71,10 @@ func (s *server) api() http.Handler {
 	handle("POST /api/command", s.postCommand)
 	handle("DELETE /api/command", s.deleteCommand)
 
+	handle("GET /api/update", s.getUpdate)
+	handle("POST /api/update/check", s.postUpdateCheck)
+	handle("POST /api/update/install", s.postUpdateInstall)
+
 	handle("GET /api/client", s.getClient)
 	handle("PUT /api/client/awake", s.putClientAwake)
 	handle("POST /api/client/leave", s.postLeave)
@@ -245,6 +249,8 @@ func (s *server) putSettings(r *http.Request) (any, error) {
 		Lang  *string `json:"lang"`
 		Theme *string `json:"theme"`
 		Name  *string `json:"name"` // of this host; "" means the computer's
+		// AutoUpdate is whether to check for updates once a day.
+		AutoUpdate *bool `json:"auto_update"`
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
@@ -266,6 +272,9 @@ func (s *server) putSettings(r *http.Request) (any, error) {
 	}
 	if in.Name != nil {
 		cfg.Name = pairing.CleanName(*in.Name)
+	}
+	if in.AutoUpdate != nil {
+		cfg.NoUpdateCheck = !*in.AutoUpdate
 	}
 	return ok, cfg.Save()
 }

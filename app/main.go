@@ -117,13 +117,25 @@ func windowOptions(url string) application.WebviewWindowOptions {
 }
 
 func runWindow() {
-	server, err := startServer(context.Background(), web.Serve)
+	var app *application.App
+	// After an update the app starts again. Only the page asks for one, and it
+	// is shown by app, which therefore exists by then.
+	relaunch := func(bundle string) error {
+		if _, err := startRelaunch(os.Getpid(), bundle, "/usr/bin/open"); err != nil {
+			return err
+		}
+		app.Quit()
+		return nil
+	}
+	server, err := startServer(context.Background(), func(ctx context.Context, o web.Options) error {
+		o.Relaunch = relaunch
+		return web.Serve(ctx, o)
+	})
 	if err != nil {
 		fail(err)
 	}
 	// Quitting on macOS exits the process without returning from Run, so the
 	// server is stopped in OnShutdown.
-	var app *application.App
 	app = application.New(application.Options{
 		Name:       "Boxherd",
 		OnShutdown: server.stop,

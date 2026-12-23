@@ -37,6 +37,7 @@ function open(opened: boolean) {
     get findable() {
       return findable;
     },
+    updates: { render: () => false },
   } as unknown as App;
   const findable = new Findable(app);
   const view = settingsView(app);
@@ -116,6 +117,7 @@ function withRoles(is_host: boolean, is_client: boolean) {
     get findable() {
       return findable;
     },
+    updates: { render: () => false },
   } as unknown as App;
   const findable = new Findable(app);
   const view = settingsView(app);
@@ -158,6 +160,7 @@ function withMCP(mcp?: { config: string; file: string }) {
     get findable() {
       return findable;
     },
+    updates: { render: () => false },
   } as unknown as App;
   const findable = new Findable(app);
   const view = settingsView(app);
@@ -212,6 +215,7 @@ function withCommand(command: CommandState, answer: { status: number; body: obje
     get findable() {
       return findable;
     },
+    updates: { render: () => false },
   } as unknown as App;
   const findable = new Findable(app);
   const view = settingsView(app);

@@ -14,6 +14,7 @@ import { Findable } from './views/findable';
 import { jobsView } from './views/jobs';
 import { machinesView } from './views/machines';
 import { settingsView } from './views/settings';
+import { Updates } from './views/updates';
 import { welcomeView } from './views/welcome';
 
 const root = document.querySelector<HTMLElement>('#app') ?? document.body;
@@ -64,9 +65,13 @@ const app: App = {
   get findable(): Findable {
     return findable;
   },
+  get updates(): Updates {
+    return updates;
+  },
 };
 
 const findable = new Findable(app);
+const updates = new Updates(app);
 
 function create(r: Route): View {
   switch (r.page) {
@@ -82,6 +87,8 @@ function create(r: Route): View {
     case 'connect':
       return connectView(app);
     case 'settings':
+      // Each visit asks again; the server answers a repeat from what it knows.
+      void updates.check();
       return settingsView(app);
   }
 }
@@ -134,6 +141,10 @@ function navigation(): HTMLElement {
 }
 
 function badge(page: string): HTMLElement | false {
+  if (page === 'settings' && updates.available) {
+    const label = t('ui.nav.update');
+    return h('span', { class: 'update-mark', title: label }, h('span', { class: 'sr' }, label));
+  }
   if (page === 'machines' && counts.machines !== undefined)
     return h('span', {}, String(counts.machines));
   if (page === 'jobs' && counts.running) {
@@ -285,6 +296,7 @@ async function start(): Promise<void> {
     shownSection = '';
     open();
     void findable.watch();
+    void updates.watch();
     await countAll();
   } catch (error) {
     problem = toApiError(error);

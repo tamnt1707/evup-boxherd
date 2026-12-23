@@ -53,5 +53,5 @@ successful update.
 
 ---
 
-- [ ] Task 1: `internal/update` (check, download, verify, swap), tests first. Commit.
-- [ ] Task 2: CLI, web API, UI, app relaunch, README. `make check && make app && make app-check`. Commit.
+- [x] Task 1: `internal/update` (check, download, verify, swap), tests first. Commit.
+- [x] Task 2: CLI, web API, UI, app relaunch, README. `make check && make app && make app-check`. Commit.

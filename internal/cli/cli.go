@@ -94,6 +94,7 @@ func commands() []command {
 
 		{"ui", "other", "[--port n] [--no-open]", 0, 0, cmdUI},
 		{"mcp", "other", "", 0, 0, cmdMCP},
+		{"update", "other", "[--check] [--yes]", 0, 0, cmdUpdate},
 		{"token", "other", "set|clear|status", 1, 1, cmdToken},
 		{"version", "other", "", 0, 0, cmdVersion},
 		{"help", "other", "[command]", 0, 1, cmdHelp},

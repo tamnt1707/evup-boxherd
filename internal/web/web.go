@@ -25,6 +25,7 @@ import (
 	"boxherd/internal/host"
 	"boxherd/internal/i18n"
 	"boxherd/internal/pairing"
+	"boxherd/internal/update"
 )
 
 //go:embed all:static
@@ -35,6 +36,9 @@ type Options struct {
 	Port    int  // 0 picks a free port
 	NoOpen  bool // do not open a browser
 	OnReady func(url string)
+	// Relaunch starts the Mac app again after it was updated. Without it the
+	// person is asked to restart.
+	Relaunch func(bundle string) error
 }
 
 // system is what the server does to this machine outside its state directory.
@@ -50,6 +54,7 @@ type system struct {
 	findClaude   func() string
 	openTerminal func(env []string, argv ...string) error
 	cli          commandSystem
+	updater      func() *update.Client
 }
 
 func realSystem() system {
@@ -64,6 +69,7 @@ func realSystem() system {
 		findClaude:   client.FindClaude,
 		openTerminal: openTerminal,
 		cli:          realCommandSystem(),
+		updater:      update.New,
 	}
 }
 
@@ -87,6 +93,9 @@ type server struct {
 	find    findState
 	join    joinState
 	status  clientCache
+	updates updates
+	// relaunch is nil outside the Mac app.
+	relaunch func(bundle string) error
 }
 
 func newServer(ctx context.Context, addr string, sys system) (*server, error) {
@@ -129,6 +138,8 @@ func Serve(ctx context.Context, o Options) error {
 		cancel() // stops the SSH calls that close waits for
 		s.close()
 	}()
+	s.relaunch = o.Relaunch
+	go s.checkDaily(ctx, time.Hour)
 
 	srv := &http.Server{Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second}
 	url := "http://" + listener.Addr().String() + "/#token=" + s.token
@@ -195,6 +206,13 @@ func (s *server) close() {
 	}
 	wait(s.join.stop())
 	s.monitor.wait()
+	// An update has ended with the context; let it take its leftovers away.
+	installed := make(chan struct{})
+	go func() {
+		defer close(installed)
+		s.updates.wg.Wait()
+	}()
+	wait(installed)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.host != nil {

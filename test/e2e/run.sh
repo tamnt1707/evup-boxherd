@@ -197,7 +197,7 @@ c "grep -rl '$token' .boxherd/jobs .boxherd/activity.log 2>/dev/null" && fail "t
 refute "$(h 'cat .boxherd/activity.log; boxherd logs talk --json; boxherd ls --json')" "$token"
 
 step "management UI answers only with its session"
-docker exec -d -u owner -w /home/owner -e HOME=/home/owner "$host" sh -c 'boxherd ui --no-open --port 7777 > ui.out 2>&1'
+docker exec -d -u owner -w /home/owner -e HOME=/home/owner -e BOXHERD_NO_UPDATE_CHECK=1 "$host" sh -c 'boxherd ui --no-open --port 7777 > ui.out 2>&1'
 sleep 1
 expect "$(h 'cat ui.out')" "http://127.0.0.1:7777"
 expect "$(h 'curl -s -o /dev/null -w %{http_code} http://127.0.0.1:7777/api/machines')" 401
