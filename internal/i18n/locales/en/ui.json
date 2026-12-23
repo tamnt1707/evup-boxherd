@@ -130,6 +130,7 @@
   "ui.claude.version": "Version",
   "ui.claude.missing": "Not installed",
   "ui.claude.login": "Login",
+  "ui.claude.method": "Sign-in method",
   "ui.claude.logged_in": "Logged in",
   "ui.claude.logged_out": "Not logged in",
   "ui.claude.unknown": "Unknown",

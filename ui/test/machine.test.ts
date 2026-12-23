@@ -24,14 +24,14 @@ const box = {
 };
 
 /** Renders the machine screen against an API that refuses to remove. */
-async function open(hasToken: boolean) {
+async function open(hasToken: boolean, machine: object = box) {
   vi.stubGlobal('fetch', (path: string, init: { method: string }) => {
     const refused = init.method === 'DELETE';
     const body = refused
       ? { error: { code: 'cleanup_unverified', args: { name: 'mini' } } }
       : path.startsWith('/api/jobs')
         ? { jobs: [] }
-        : { machines: [box], checked: true, refreshing: false };
+        : { machines: [machine], checked: true, refreshing: false };
     return Promise.resolve({ ok: !refused, status: refused ? 400 : 200, json: () => body });
   });
   const app = {
@@ -56,6 +56,16 @@ describe('machine screen', () => {
     expect(without.page().querySelector('code')?.textContent).toBe('boxherd setup mini --login');
     const withToken = await open(true);
     expect(withToken.page().textContent).not.toContain('--login');
+  });
+
+  it('has one button that sets up Claude Code', async () => {
+    const screen = await open(true, {
+      ...box,
+      status: 'attention',
+      problem: 'claude_missing',
+      report: { logged_in: false },
+    });
+    expect(screen.button(en['ui.claude.setup'])).toHaveLength(1);
   });
 
   it('offers to forget a machine whose cleanup cannot be verified', async () => {

@@ -211,7 +211,7 @@ export function machineView(app: App, name: string): View {
           h(
             'fieldset',
             { class: 'stack-sm' },
-            h('legend', {}, t('ui.claude.login')),
+            h('legend', {}, t('ui.claude.method')),
             radio(
               useToken && hasToken,
               t('ui.claude.use_token'),
@@ -415,8 +415,8 @@ export function machineView(app: App, name: string): View {
 
   /** The one thing to do next with this machine. */
   const headAction = (m: Machine) => {
-    if (needsSetup(m)) return button(t('ui.claude.setup'), setUp, { disabled: settingUp() });
-    if (m.status === 'offline' || m.pending_removal)
+    // Setting up has its own button, beside the choice of login it goes with.
+    if (needsSetup(m) || m.status === 'offline' || m.pending_removal)
       return button(t('ui.machine.run_job'), () => undefined, { disabled: true });
     return h(
       'a',

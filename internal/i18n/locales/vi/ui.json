@@ -130,6 +130,7 @@
   "ui.claude.version": "Phiên bản",
   "ui.claude.missing": "Chưa cài",
   "ui.claude.login": "Đăng nhập",
+  "ui.claude.method": "Cách đăng nhập",
   "ui.claude.logged_in": "Đã đăng nhập",
   "ui.claude.logged_out": "Chưa đăng nhập",
   "ui.claude.unknown": "Chưa rõ",
