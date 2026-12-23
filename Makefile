@@ -13,7 +13,7 @@ LINT_IMAGE ?= golangci/golangci-lint:v2.16.0
 IN_DOCKER := docker run --rm -v '$(CURDIR)':/src:ro -w /src \
 	-v boxherd-gomod:/go/pkg/mod -v boxherd-gocache:/root/.cache
 
-.PHONY: all fmt fmt-check lint test ui ui-check build dist check e2e test-docker lint-docker install app app-install app-check clean
+.PHONY: all fmt fmt-check lint test ui ui-check build dist check e2e test-docker lint-docker install app app-install app-check dmg clean
 
 all: build
 
@@ -79,6 +79,17 @@ app-install: app
 	mkdir -p "$(HOME)/Applications"
 	rm -rf "$(HOME)/Applications/Boxherd.app"
 	ditto $(APP) "$(HOME)/Applications/Boxherd.app"
+
+# The drag-and-drop installer, for the architecture of this Mac. ditto and ln
+# overwrite what an earlier run staged; make clean removes it.
+DMG_STAGE := bin/dmg
+
+dmg: app
+	mkdir -p $(DMG_STAGE) dist
+	ditto $(APP) $(DMG_STAGE)/Boxherd.app
+	ln -sfn /Applications $(DMG_STAGE)/Applications
+	hdiutil create -volname Boxherd -srcfolder $(DMG_STAGE) -format UDZO -ov \
+		"dist/Boxherd-$(VERSION)-$$(cd app && go env GOARCH).dmg"
 
 app-check:
 	cd app && $(APP_ENV) go test ./... && $(APP_ENV) go vet ./...

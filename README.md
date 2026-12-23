@@ -81,14 +81,24 @@ or later and the Xcode command line tools to build.
 ```sh
 make app          # bin/Boxherd.app
 make app-install  # copy it to ~/Applications
+make dmg          # dist/Boxherd-<version>-<arch>.dmg
 ```
+
+To install from the `.dmg`, open it and drag **Boxherd** onto **Applications**.
+The image holds a build for the architecture it was made on (`arm64` for Apple
+silicon, `amd64` for Intel).
+
+The app has no Developer ID signature, so a Mac that downloaded it blocks it the
+first time. Open Boxherd once, dismiss the warning, then go to **System Settings
+→ Privacy & Security** and choose **Open Anyway**.
 
 - The app uses your real `~/.boxherd`, the same as the `boxherd` command.
 - Closing the window quits the app. Jobs on your machines keep running.
 - Run with arguments, the binary inside is the `boxherd` command. Pairing this
   Mac as a client records the path of that binary, so do not move the app
   afterwards.
-- The app is signed ad hoc, not notarized: it is meant to be built where it runs.
+- The app is signed ad hoc, not notarized. Built where it runs, it opens without
+  a warning.
 
 ## For agents and scripts
 
