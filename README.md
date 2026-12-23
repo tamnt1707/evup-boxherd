@@ -305,7 +305,8 @@ A Linux container can stand in for a second machine (Docker and Tailscale
 needed, tested with OrbStack): `make build`, then
 `scripts/docker-client.sh up`, `scripts/docker-client.sh ui`, choose **Add
 machine**, and run `scripts/docker-client.sh join <invite>`. Remove it with
-`scripts/docker-client.sh down`. The host side uses your real `~/.boxherd`. The
+`scripts/docker-client.sh down`. With the switch on in **Add machine**,
+`scripts/docker-client.sh join` without an invite finds this host instead. The host side uses your real `~/.boxherd`. The
 container has no Tailscale, so the host's key is also accepted from the Docker
 network it is on; no `BOXHERD_ADDRS` is needed.
 

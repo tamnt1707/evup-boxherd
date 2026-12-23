@@ -6,7 +6,8 @@
 #   scripts/docker-client.sh up             build and start the client
 #   scripts/docker-client.sh ui             open the host's UI
 #   scripts/docker-client.sh invite         or make an invite on the command line
-#   scripts/docker-client.sh join <invite>  pair the client with the host
+#   scripts/docker-client.sh join           find hosts that are open to new machines
+#   scripts/docker-client.sh join <invite>  or pair with an invite
 #   scripts/docker-client.sh down           remove the client
 #
 # BOXHERD_CLIENT_NAME and BOXHERD_CLIENT_PORT run a second client.
@@ -31,7 +32,7 @@ up)
 	addr=$(mac_addr)
 	[ -n "$addr" ] || { echo "Tailscale is not connected" >&2; exit 1; }
 	docker run -d --init --name "$name" --hostname docker-box -p "$addr:$port:$port" \
-		-e BOXHERD_SSH_PORT="$port" "$name" >/dev/null
+		-e BOXHERD_SSH_PORT="$port" -e BOXHERD_PEERS="$addr" "$name" >/dev/null
 	echo "Client is running. Next: $0 ui  (or: $0 invite)"
 	;;
 ui)
@@ -41,16 +42,23 @@ invite)
 	"$root/bin/boxherd" invite
 	;;
 join)
-	[ $# -eq 2 ] || { echo "usage: $0 join <invite>" >&2; exit 2; }
-	docker exec -u dev -w /home/dev -e HOME=/home/dev "$name" boxherd join "$2" --alias docker --yes
+	[ $# -le 2 ] || { echo "usage: $0 join [<invite>]" >&2; exit 2; }
+	run=(docker exec -u dev -w /home/dev -e HOME=/home/dev)
+	if [ $# -eq 2 ]; then
+		"${run[@]}" "$name" boxherd join "$2" --alias docker --yes
+	else
+		# The container has no Tailscale and no real network of its own, so it
+		# is told where to look (BOXHERD_PEERS, set by "up").
+		"${run[@]}" -it "$name" boxherd join --alias docker
+	fi
 	# There is no systemd, so the background service is started by hand.
-	docker exec -d -u dev -w /home/dev -e HOME=/home/dev "$name" boxherd service
+	"${run[@]}" -d "$name" boxherd service
 	;;
 down)
 	docker rm -f "$name"
 	;;
 *)
-	sed -n '2,13p' "$0" >&2
+	sed -n '2,14p' "$0" >&2
 	exit 2
 	;;
 esac
