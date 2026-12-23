@@ -20,6 +20,8 @@ const decode = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) 
 
 /** "oklch(L C H / a)" as gamma-encoded sRGB and its alpha. */
 function parse(value: string): [Rgb, number] {
+  const rgba = /^rgb\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(value);
+  if (rgba) return [rgba.slice(1).map(Number) as Rgb, 1];
   const match = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)$/.exec(value);
   expect(match, value).not.toBeNull();
   const [L = 0, C = 0, H = 0, alpha = 1] = (match ?? [])
@@ -43,20 +45,27 @@ function luminance([r, g, b]: Rgb): number {
   return 0.2126 * decode(r) + 0.7152 * decode(g) + 0.0722 * decode(b);
 }
 
-/** Contrast of fg, which may be translucent, painted over bg. */
-function contrast(fg: string, bg: string): number {
+/** fg, which may be translucent, painted over bg: an opaque "rgb(r g b)". */
+function paint(fg: string, bg: string): string {
   const [under] = parse(bg);
   const [over, alpha] = parse(fg);
-  const painted = over.map((c, i) => c * alpha + (under[i] ?? 0) * (1 - alpha)) as Rgb;
-  const [hi = 0, lo = 0] = [luminance(painted), luminance(under)].sort((x, y) => y - x);
+  return `rgb(${over.map((c, i) => c * alpha + (under[i] ?? 0) * (1 - alpha)).join(' ')})`;
+}
+
+function ratio(a: string, b: Rgb): number {
+  const [hi = 0, lo = 0] = [luminance(parse(a)[0]), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/** Contrast of fg painted over the opaque bg. */
+const contrast = (fg: string, bg: string): number => ratio(paint(fg, bg), parse(bg)[0]);
 
 const light = tokens(':root {');
 const dark = tokens(":root[data-theme='dark']");
 
-// bg: the page, card: boxes and fields, muted: the selected row and pressed controls.
-const surfaces = ['background', 'card', 'muted'];
+// bg: the page, card: boxes and fields, muted: hover, tracks and the sidebar
+// selection, sidebar: the sidebar where it cannot be translucent.
+const surfaces = ['background', 'card', 'muted', 'sidebar'];
 const inks = [
   'foreground',
   'muted-foreground',
@@ -69,6 +78,10 @@ const inks = [
 const textPairs = [
   ...surfaces.flatMap((bg) => inks.map((fg) => [fg, bg])),
   ['primary-foreground', 'primary'],
+  ['foreground', 'control'],
+  ['foreground', 'control-hover'],
+  ['destructive', 'control'],
+  ['foreground', 'segment'],
 ] as [string, string][];
 
 describe.each([
@@ -81,12 +94,25 @@ describe.each([
     expect(contrast(color(fg), color(bg))).toBeGreaterThanOrEqual(4.5);
   });
 
+  // In the app window the desktop shows through the sidebar, and it can be any
+  // color, also one of the other theme.
+  it.each(['oklch(0 0 0)', 'oklch(1 0 0)'])(
+    'keeps sidebar text readable over %s through the translucent sidebar',
+    (desktop) => {
+      const behind = paint(color('sidebar-glass'), desktop);
+      for (const ink of ['foreground', 'muted-foreground'])
+        expect(contrast(color(ink), behind)).toBeGreaterThanOrEqual(4.5);
+      const selected = paint(color('selection'), behind);
+      expect(contrast(color('foreground'), selected)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
   it('keeps control borders, focus rings and meters visible', () => {
     for (const bg of ['background', 'card']) {
       expect(contrast(color('input'), color(bg))).toBeGreaterThanOrEqual(3);
       expect(contrast(color('ring'), color(bg))).toBeGreaterThanOrEqual(3);
     }
-    for (const fill of ['foreground', 'warning', 'destructive'])
+    for (const fill of ['info', 'warning', 'destructive'])
       expect(contrast(color(fill), color('muted'))).toBeGreaterThanOrEqual(3);
   });
 });

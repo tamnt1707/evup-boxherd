@@ -27,7 +27,7 @@ Starts after `2026-12-23-dmg-and-token.md`, before `2026-12-23-dual-role.md`.
 
 **Files:** `ui/src/styles/{tokens,app}.css`, `ui/src/pages/index.astro`, `ui/package.json`, `ui/test/theme.test.ts`
 
-- [ ] Theme test first, then tokens and controls. `make check`. Commit.
+- [x] Theme test first, then tokens and controls. `make check`. Commit.
 
 ### Task 2: Window chrome in the app
 
