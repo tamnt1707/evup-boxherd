@@ -320,7 +320,7 @@ func (h *Host) Setup(ctx context.Context, alias string, useToken bool) (*client.
 	var res client.SetupResult
 	audit("setup", alias, "")
 	if err := Call(ctx, m, "setup", params, &res); err != nil {
-		return nil, err
+		return nil, loginAdvice(err, alias, useToken)
 	}
 	return &res, nil
 }
@@ -350,6 +350,23 @@ func (h *Host) Logout(ctx context.Context, alias, login string) (*client.LogoutR
 		classify(m, nil)
 	})
 	return &res, err
+}
+
+// loginAdvice makes a failed test prompt say what to do. Without a token the
+// machine simply is not signed in; releases before this one call that a
+// rejected token too.
+func loginAdvice(err error, alias string, useToken bool) error {
+	e := core.AsError(err)
+	if e.Code != "token_invalid" {
+		return err
+	}
+	if !useToken {
+		return core.E("not_signed_in", "machine", alias)
+	}
+	if strings.Contains(e.Args["detail"], "/login") {
+		delete(e.Args, "detail")
+	}
+	return e
 }
 
 // AddProject registers a directory on a machine after checking that it exists.

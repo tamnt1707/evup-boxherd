@@ -48,7 +48,7 @@ type system struct {
 	elevate      func(context.Context, string) error
 	systemLang   func() string
 	findClaude   func() string
-	openTerminal func(claude string) error
+	openTerminal func(env []string, argv ...string) error
 	cli          commandSystem
 }
 

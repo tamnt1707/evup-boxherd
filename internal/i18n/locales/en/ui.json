@@ -34,7 +34,7 @@
   "ui.err.bad_request": "The request was not understood. Check the fields and try again.",
   "ui.err.not_found": "That item no longer exists.",
   "ui.err.claude_missing": "Claude Code is not installed there. Use \"Set up Claude Code\".",
-  "ui.err.login_required": "Claude Code is not logged in there. Use \"Set up Claude Code\".",
+  "ui.err.login_required": "Claude Code on {machine} is not signed in. On the machine's page, sign in in Terminal, or save a token in Settings and set up Claude Code.",
   "ui.err.logged_out": "Claude Code is logged out.",
   "ui.err.no_token": "No Claude token is stored. Add one in Settings.",
   "ui.role.title": "What will this machine do?",
@@ -348,5 +348,11 @@
   "ui.cli.target": "<target>",
   "ui.cli.prompt": "<prompt>",
   "ui.cli.message": "<message>",
-  "ui.menu.copy_command": "Copy command"
+  "ui.menu.copy_command": "Copy command",
+  "ui.err.not_signed_in": "Claude Code on {machine} is not signed in. Use \"Sign in in Terminal\", or save a token in Settings.",
+  "ui.err.token_invalid": "Claude rejected the login on {machine}. Save a new token in Settings, or sign in in Terminal.",
+  "ui.claude.sign_in": "Sign in in Terminal",
+  "ui.claude.sign_in_steps": "A terminal runs the sign-in of that machine. Open the link it shows, sign in, and paste the code back there.",
+  "ui.claude.sign_in_opened": "A Terminal window opened. Open the link it shows, sign in, and paste the code there. This page updates when it is done.",
+  "ui.claude.sign_in_manual": "No terminal could be opened. Run this command in a terminal on this computer, then follow what it says."
 }

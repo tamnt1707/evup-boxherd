@@ -145,6 +145,10 @@ understand the converted file.
 
 `boxherd agent`, `service` and `job-run` are run by Boxherd itself.
 
+Signing a machine in with its own account needs a person to open a link and
+paste a code. `setup <alias> --login` does that in a terminal; in the UI, **Sign
+in in Terminal** on the machine's page opens one running it.
+
 `logout` removes the shared token from a machine. When the machine uses its own
 login instead, it runs `claude auth logout` there, which signs that user out of
 Claude Code outside Boxherd too. It asks first, and is refused while a job runs
@@ -361,6 +365,10 @@ mở **Kết nối**). Hai máy hiện một mã 6 số; chỉ xác nhận khi h
 Chọn model: thêm `--model opus|sonnet|haiku|fable` vào `run` hoặc `reply` (MCP:
 tham số `model`). Không chọn thì `run` dùng mặc định của máy đó, `reply` giữ
 model của công việc. Máy chạy Boxherd cũ sẽ báo cần cập nhật chứ không bỏ qua.
+
+Đăng nhập bằng tài khoản riêng của máy cần người mở link và dán mã:
+`boxherd setup <máy> --login` làm việc đó trong terminal; trong giao diện, nút
+**Đăng nhập trong Terminal** ở trang của máy mở terminal chạy lệnh này.
 
 Đăng xuất Claude Code trên một máy: `boxherd logout mini`. Lệnh gỡ token dùng
 chung; nếu máy đó dùng đăng nhập riêng thì chạy `claude auth logout` ở đó, tức

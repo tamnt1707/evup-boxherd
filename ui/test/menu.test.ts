@@ -32,7 +32,7 @@ const machine = (alias: string, more: Partial<Machine> = {}): Machine => ({
     memory_gb: 16,
     claude_path: '',
     claude_version: '',
-    logged_in: false,
+    logged_in: true,
     awake: 'jobs',
     service: true,
     running: [],
@@ -456,7 +456,8 @@ describe('a machine that is signed in', () => {
     Object.assign(m.report ?? {}, { logged_in: false, problem: 'logged_out', login: '' });
     const { root } = await open(m);
     expect(claude(root)?.querySelectorAll('input[type="radio"]')).toHaveLength(2);
-    expect(buttons(claude(root))).toEqual(['Set up Claude Code']);
+    // With no token stored, its own login is what is left: in a terminal.
+    expect(buttons(claude(root))).toEqual(['Sign in in Terminal', 'Copy']);
   });
 
   it.each([

@@ -164,6 +164,23 @@ func startJob(ctx context.Context, m *Machine, req core.JobStart, info *core.Job
 	return sent, err
 }
 
+// signedOutError stands for Claude's words when they tell people to type a
+// command that means nothing here.
+const signedOutError = "not logged in"
+
+// explain marks the turns that failed for want of a login, so that each screen
+// says in its own words what to do.
+func explain(info *core.JobInfo) {
+	for i := range info.Turns {
+		if t := &info.Turns[i]; t.State == core.Failed && core.IsAuthFailure(t.Error) {
+			t.SignedOut = true
+			if strings.Contains(t.Error, "/login") {
+				t.Error = signedOutError
+			}
+		}
+	}
+}
+
 // Run starts a new job on one destination. An empty model is the machine's own
 // default.
 func (h *Host) Run(ctx context.Context, t Target, name, prompt string, worktree bool, model string) (*core.JobInfo, error) {
@@ -190,6 +207,7 @@ func (h *Host) Run(ctx context.Context, t Target, name, prompt string, worktree 
 		}
 		return nil, err
 	}
+	explain(&info)
 	if err := h.Store.SetJobState(name, info.State); err != nil {
 		return nil, err
 	}
@@ -223,6 +241,7 @@ func (h *Host) Reply(ctx context.Context, name, prompt, model string) (*core.Job
 	if _, err := startJob(ctx, m, req, &info); err != nil {
 		return nil, err
 	}
+	explain(&info)
 	_ = h.Store.SetJobState(name, info.State)
 	audit("reply", m.Alias, name+": "+prompt)
 	return &info, nil
@@ -237,6 +256,7 @@ func (h *Host) jobCall(ctx context.Context, name, op string) (*core.JobInfo, str
 	if err := Call(ctx, m, op, map[string]string{"name": name}, &info); err != nil {
 		return nil, m.Alias, err
 	}
+	explain(&info)
 	return &info, m.Alias, h.Store.SetJobState(name, info.State)
 }
 

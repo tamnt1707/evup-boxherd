@@ -71,7 +71,7 @@ func ExitCode(err error) int {
 		return ExitOffline
 	case "unknown_machine", "unknown_project", "unknown_job", "unknown_tag":
 		return ExitTarget
-	case "login_required", "token_invalid":
+	case "login_required", "token_invalid", "not_signed_in":
 		return ExitLogin
 	}
 	return ExitError

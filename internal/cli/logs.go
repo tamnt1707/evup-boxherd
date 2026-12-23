@@ -96,7 +96,11 @@ func (a *app) describeEvent(line []byte) []string {
 		case core.LogResult:
 			out = append(out, a.style(a.OutTTY, green, "✔")+" "+clean(item.Text))
 		case core.LogResultError:
-			out = append(out, a.style(a.OutTTY, red, "✘")+" "+clean(item.Text))
+			text := clean(item.Text)
+			if core.IsAuthFailure(item.Text) {
+				text = a.p.T("cli.logs.signed_out")
+			}
+			out = append(out, a.style(a.OutTTY, red, "✘")+" "+text)
 		case core.LogText:
 			out = append(out, clean(item.Text))
 		case core.LogTool:

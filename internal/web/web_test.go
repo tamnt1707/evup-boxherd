@@ -54,7 +54,7 @@ func fakeSystem() system {
 		systemLang: func() string { return "en" },
 		findClaude: func() string { return "/fake/claude" },
 		// Tests must not open a window on the machine that runs them.
-		openTerminal: func(string) error { return nil },
+		openTerminal: func([]string, ...string) error { return nil },
 		// Nor touch the real command; isolate has moved HOME.
 		cli: commandSystem{
 			link:   filepath.Join(os.Getenv("HOME"), "usr", "bin", "boxherd"),

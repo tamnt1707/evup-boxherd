@@ -105,7 +105,14 @@ export function jobView(app: App, name: string): JobView {
       case 'lost':
         return [notice('error', t('ui.job.lost_hint'))];
       case 'failed':
-        return [notice('error', turn.error ?? t('ui.job.no_answer'))];
+        return [
+          notice(
+            'error',
+            turn.signed_out
+              ? errorText({ code: 'login_required', args: { machine: data?.ref.machine ?? '' } })
+              : (turn.error ?? t('ui.job.no_answer')),
+          ),
+        ];
       case 'stopped':
         return [
           h('p', { class: 'muted' }, t('ui.job.stopped_hint')),

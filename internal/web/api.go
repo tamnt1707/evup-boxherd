@@ -48,6 +48,7 @@ func (s *server) api() http.Handler {
 	handle("PUT /api/machines/{alias}/awake", s.putMachineAwake)
 	handle("POST /api/machines/{alias}/setup", s.postSetup)
 	handle("POST /api/machines/{alias}/logout", s.postLogout)
+	handle("POST /api/machines/{alias}/login/terminal", s.postLoginTerminal)
 	handle("POST /api/machines/{alias}/projects", s.postProject)
 	handle("DELETE /api/machines/{alias}/projects/{name}", s.deleteProject)
 	handle("GET /api/operations/{id}", s.getOperation)
@@ -283,6 +284,42 @@ func (s *server) putToken(r *http.Request) (any, error) {
 	return ok, host.SetToken(in.Token)
 }
 
+// postLoginTerminal signs a machine in with its own account: it runs "setup
+// <alias> --login" of this program in a terminal, where the person follows
+// Claude's sign-in. It reads nothing from the request but the machine's alias,
+// which must be one in the registry.
+func (s *server) postLoginTerminal(r *http.Request) (any, error) {
+	h, err := s.openHost()
+	if err != nil {
+		return nil, err
+	}
+	m, err := h.Store.Machine(r.PathValue("alias"))
+	if err != nil {
+		return nil, err
+	}
+	if !core.ValidName(m.Alias) {
+		return nil, core.E("bad_name", "name", m.Alias)
+	}
+	exe, err := s.sys.cli.exe()
+	if err != nil {
+		return nil, err
+	}
+	// The terminal does not inherit this process's environment.
+	var env []string
+	var prefix string
+	if home := os.Getenv("BOXHERD_HOME"); home != "" {
+		env = []string{"BOXHERD_HOME=" + home}
+		prefix = "BOXHERD_HOME=" + host.ShellQuote(home) + " "
+	}
+	// To copy: "boxherd" where that is this program, else its full path.
+	program := host.ShellQuote(exe)
+	if command, _, err := s.sys.cli.inspect(); err == nil && (command.State == "installed" || command.State == "self") {
+		program = "boxherd"
+	}
+	opened := s.sys.openTerminal(env, exe, "setup", m.Alias, "--login") == nil
+	return map[string]any{"opened": opened, "command": prefix + program + " setup " + m.Alias + " --login"}, nil
+}
+
 // postTokenTerminal starts "claude setup-token" in a terminal on this machine.
 // It reads nothing from the request. When no terminal opens, the UI shows the
 // command instead.
@@ -291,6 +328,6 @@ func (s *server) postTokenTerminal(*http.Request) (any, error) {
 		return nil, err
 	}
 	claude := s.sys.findClaude()
-	opened := claude != "" && s.sys.openTerminal(claude) == nil
+	opened := claude != "" && s.sys.openTerminal(nil, claude, "setup-token") == nil
 	return map[string]any{"opened": opened, "command": setupTokenCommand}, nil
 }

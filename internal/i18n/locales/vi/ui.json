@@ -34,7 +34,7 @@
   "ui.err.bad_request": "Không hiểu được yêu cầu. Kiểm tra các ô nhập rồi thử lại.",
   "ui.err.not_found": "Mục này không còn tồn tại.",
   "ui.err.claude_missing": "Máy đó chưa cài Claude Code. Hãy dùng \"Thiết lập Claude Code\".",
-  "ui.err.login_required": "Claude Code trên máy đó chưa đăng nhập. Hãy dùng \"Thiết lập Claude Code\".",
+  "ui.err.login_required": "Claude Code trên {machine} chưa đăng nhập. Ở trang của máy, bấm \"Đăng nhập trong Terminal\", hoặc lưu token trong Cài đặt rồi thiết lập Claude Code.",
   "ui.err.logged_out": "Claude Code đã bị đăng xuất.",
   "ui.err.no_token": "Chưa lưu token Claude. Hãy thêm trong Cài đặt.",
   "ui.role.title": "Máy này sẽ làm gì?",
@@ -348,5 +348,11 @@
   "ui.cli.target": "<nơi gửi>",
   "ui.cli.prompt": "<yêu cầu>",
   "ui.cli.message": "<nội dung>",
-  "ui.menu.copy_command": "Sao chép lệnh"
+  "ui.menu.copy_command": "Sao chép lệnh",
+  "ui.err.not_signed_in": "Claude Code trên {machine} chưa đăng nhập. Bấm \"Đăng nhập trong Terminal\", hoặc lưu token trong Cài đặt.",
+  "ui.err.token_invalid": "Claude không chấp nhận đăng nhập trên {machine}. Lưu token mới trong Cài đặt, hoặc đăng nhập trong Terminal.",
+  "ui.claude.sign_in": "Đăng nhập trong Terminal",
+  "ui.claude.sign_in_steps": "Một cửa sổ terminal chạy bước đăng nhập của máy đó. Mở đường link nó hiện, đăng nhập, rồi dán mã vào lại đó.",
+  "ui.claude.sign_in_opened": "Đã mở cửa sổ Terminal. Mở đường link nó hiện, đăng nhập, rồi dán mã vào đó. Trang này tự cập nhật khi xong.",
+  "ui.claude.sign_in_manual": "Không mở được terminal. Hãy chạy lệnh này trong terminal trên máy tính này rồi làm theo hướng dẫn."
 }

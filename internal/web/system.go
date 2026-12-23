@@ -54,27 +54,40 @@ const setupTokenCommand = "claude setup-token"
 // terminalScriptLifetime is how long the terminal has to start the script.
 const terminalScriptLifetime = time.Minute
 
-// openTerminal runs "claude setup-token" in a terminal window, for the person to
-// sign in and copy the token. Boxherd does not see what it prints.
-func openTerminal(claude string) error {
-	return openInTerminal(context.Background(), runtime.GOOS, claude,
+// openTerminal runs a command in a terminal window, for the person to sign in
+// there. Boxherd does not see what is typed or printed.
+func openTerminal(env []string, argv ...string) error {
+	return openInTerminal(context.Background(), runtime.GOOS, env, argv,
 		func(ctx context.Context, path string) error {
 			return exec.CommandContext(ctx, "/usr/bin/open", path).Run()
 		}, terminalScriptLifetime)
 }
 
+// terminalScript runs argv with env added. Every value is quoted.
+func terminalScript(env, argv []string) string {
+	script := "#!/bin/sh\nrm -f -- \"$0\"\n"
+	for _, pair := range env {
+		name, value, _ := strings.Cut(pair, "=")
+		script += "export " + name + "=" + host.ShellQuote(value) + "\n"
+	}
+	words := make([]string, len(argv))
+	for i, a := range argv {
+		words[i] = host.ShellQuote(a)
+	}
+	return script + "exec " + strings.Join(words, " ") + "\n"
+}
+
 // openInTerminal writes a script that only this user can read and hands it to
 // open. A .command file needs no permission to control Terminal. The script
 // removes itself when it runs, and is removed after lifetime if it never does.
-func openInTerminal(ctx context.Context, goos, claude string,
+func openInTerminal(ctx context.Context, goos string, env, argv []string,
 	open func(context.Context, string) error, lifetime time.Duration,
 ) error {
 	if goos != "darwin" {
 		return errors.New("no terminal to open on " + goos)
 	}
-	path := core.Path("setup-token-" + core.RandomHex(8) + ".command")
-	script := "#!/bin/sh\nrm -f -- \"$0\"\nexec " + host.ShellQuote(claude) + " setup-token\n"
-	if err := core.WriteFile(path, []byte(script), 0o700); err != nil {
+	path := core.Path("terminal-" + core.RandomHex(8) + ".command")
+	if err := core.WriteFile(path, []byte(terminalScript(env, argv)), 0o700); err != nil {
 		return err
 	}
 	remove := func() { _ = os.Remove(path) }

@@ -370,6 +370,9 @@ func describe(item core.LogItem) string {
 	case core.LogResult:
 		return "✔ " + tail(item.Text, maxResult/2)
 	case core.LogResultError:
+		if core.IsAuthFailure(item.Text) {
+			return "✘ Claude Code was not signed in."
+		}
 		return "✘ " + tail(item.Text, maxError)
 	case core.LogTool:
 		return "  → " + item.Name + " " + head(oneLine(item.Text), 200)

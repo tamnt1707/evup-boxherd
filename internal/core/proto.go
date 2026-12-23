@@ -65,16 +65,18 @@ const (
 
 // Turn is one prompt and its outcome.
 type Turn struct {
-	N        int       `json:"n"`
-	State    string    `json:"state"`
-	Prompt   string    `json:"prompt"`
-	Model    string    `json:"model,omitempty"` // what Claude said it ran on, else what was asked
-	Result   string    `json:"result,omitempty"`
-	Error    string    `json:"error,omitempty"`
-	Denials  []string  `json:"denials,omitempty"`
-	ExitCode int       `json:"exit_code"`
-	Started  time.Time `json:"started"`
-	Finished time.Time `json:"finished,omitzero"`
+	N      int    `json:"n"`
+	State  string `json:"state"`
+	Prompt string `json:"prompt"`
+	Model  string `json:"model,omitempty"` // what Claude said it ran on, else what was asked
+	Result string `json:"result,omitempty"`
+	// SignedOut says the turn failed for want of a login. The host sets it.
+	SignedOut bool      `json:"signed_out,omitempty"`
+	Error     string    `json:"error,omitempty"`
+	Denials   []string  `json:"denials,omitempty"`
+	ExitCode  int       `json:"exit_code"`
+	Started   time.Time `json:"started"`
+	Finished  time.Time `json:"finished,omitzero"`
 }
 
 // JobInfo describes a job and, when asked for, its turns.

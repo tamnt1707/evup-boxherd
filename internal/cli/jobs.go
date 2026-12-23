@@ -100,7 +100,8 @@ func (a *app) printOutcome(o jobOutcome, many bool) {
 		return
 	}
 	a.printError(o.err)
-	if o.Error != "" {
+	// For a missing login the message above already says what to do.
+	if o.Error != "" && core.AsError(o.err).Code != "login_required" {
 		a.errorf("%s", clean(o.Error))
 	}
 	if code := core.AsError(o.err).Code; code == "offline" || code == "interrupted" {

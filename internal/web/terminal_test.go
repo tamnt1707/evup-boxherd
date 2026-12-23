@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,9 +22,9 @@ type terminalAnswer struct {
 
 func TestTokenTerminal(t *testing.T) {
 	a, _ := hostWith(t)
-	var launched []string
-	a.s.sys.openTerminal = func(claude string) error {
-		launched = append(launched, claude)
+	var launched [][]string
+	a.s.sys.openTerminal = func(_ []string, argv ...string) error {
+		launched = append(launched, argv)
 		return nil
 	}
 
@@ -33,18 +34,18 @@ func TestTokenTerminal(t *testing.T) {
 	if !got.Opened || got.Command != "claude setup-token" {
 		t.Errorf("got %+v", got)
 	}
-	if len(launched) != 1 || launched[0] != "/fake/claude" {
+	if len(launched) != 1 || !slices.Equal(launched[0], []string{"/fake/claude", "setup-token"}) {
 		t.Errorf("launched %q", launched)
 	}
 
-	a.s.sys.openTerminal = func(string) error { return errors.New("no terminal") }
+	a.s.sys.openTerminal = func([]string, ...string) error { return errors.New("no terminal") }
 	a.call("POST", "/api/token/terminal", "", &got)
 	if got.Opened || got.Command != "claude setup-token" {
 		t.Errorf("failed opener: got %+v", got)
 	}
 
 	a.s.sys.findClaude = func() string { return "" }
-	a.s.sys.openTerminal = func(string) error {
+	a.s.sys.openTerminal = func([]string, ...string) error {
 		t.Error("opened a terminal without claude")
 		return nil
 	}
@@ -56,7 +57,7 @@ func TestTokenTerminal(t *testing.T) {
 
 func TestTokenTerminalNeedsSessionToken(t *testing.T) {
 	a, _ := hostWith(t)
-	a.s.sys.openTerminal = func(string) error {
+	a.s.sys.openTerminal = func([]string, ...string) error {
 		t.Error("opened a terminal for a stranger")
 		return nil
 	}
@@ -82,7 +83,7 @@ func TestTerminalScript(t *testing.T) {
 	}
 
 	var script string
-	err := openInTerminal(t.Context(), "darwin", claude, func(ctx context.Context, path string) error {
+	err := openInTerminal(t.Context(), "darwin", nil, []string{claude, "setup-token"}, func(ctx context.Context, path string) error {
 		script = path
 		info, err := os.Stat(path)
 		if err != nil {
@@ -115,13 +116,13 @@ func TestTerminalScriptIsRemoved(t *testing.T) {
 	gone := func() bool { _, err := os.Stat(script); return os.IsNotExist(err) }
 
 	// Never run by the terminal: removed after a while.
-	if err := openInTerminal(t.Context(), "darwin", "/fake/claude", keep, 10*time.Millisecond); err != nil {
+	if err := openInTerminal(t.Context(), "darwin", nil, []string{"/fake/claude"}, keep, 10*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the script to be removed", gone)
 
 	// Not opened: removed at once.
-	err := openInTerminal(t.Context(), "darwin", "/fake/claude", func(ctx context.Context, path string) error {
+	err := openInTerminal(t.Context(), "darwin", nil, []string{"/fake/claude"}, func(ctx context.Context, path string) error {
 		_ = keep(ctx, path)
 		return errors.New("refused")
 	}, time.Hour)
@@ -132,11 +133,68 @@ func TestTerminalScriptIsRemoved(t *testing.T) {
 
 func TestNoTerminalOutsideMacOS(t *testing.T) {
 	isolate(t)
-	err := openInTerminal(t.Context(), "linux", "/fake/claude", func(context.Context, string) error {
+	err := openInTerminal(t.Context(), "linux", nil, []string{"/fake/claude"}, func(context.Context, string) error {
 		t.Error("opened")
 		return nil
 	}, time.Hour)
 	if err == nil || !strings.Contains(err.Error(), "terminal") {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestLoginTerminal(t *testing.T) {
+	a, _ := hostWith(t)
+	a.s.sys.cli.exe = func() (string, error) { return "/Apps/My Boxherd", nil }
+	a.s.sys.cli.link = filepath.Join(t.TempDir(), "boxherd")
+	var env, argv []string
+	a.s.sys.openTerminal = func(e []string, v ...string) error {
+		env, argv = e, v
+		return nil
+	}
+	t.Setenv("BOXHERD_HOME", core.Home())
+
+	var got terminalAnswer
+	// Nothing sent by the page may reach the command.
+	a.call("POST", "/api/machines/gpu/login/terminal", `{"command":"rm -rf /","alias":"x;id"}`, &got)
+	if !got.Opened || !slices.Equal(argv, []string{"/Apps/My Boxherd", "setup", "gpu", "--login"}) {
+		t.Fatalf("%+v %q", got, argv)
+	}
+	if !slices.Equal(env, []string{"BOXHERD_HOME=" + core.Home()}) {
+		t.Errorf("env %q", env)
+	}
+	// The command to copy runs even where there is no "boxherd" on PATH.
+	if !strings.Contains(got.Command, "'/Apps/My Boxherd' setup gpu --login") ||
+		!strings.HasPrefix(got.Command, "BOXHERD_HOME=") {
+		t.Errorf("command %q", got.Command)
+	}
+
+	argv = nil
+	a.fails("POST", "/api/machines/nope/login/terminal", "", 404, "unknown_machine")
+	a.fails("POST", "/api/machines/x%3Bid/login/terminal", "", 404, "unknown_machine")
+	if argv != nil {
+		t.Errorf("opened %q", argv)
+	}
+	a.s.sys.openTerminal = func([]string, ...string) error { return errors.New("no terminal") }
+	a.call("POST", "/api/machines/gpu/login/terminal", "", &got)
+	if got.Opened || got.Command == "" {
+		t.Errorf("%+v", got)
+	}
+}
+
+func TestTerminalScriptPassesTheStateDirectory(t *testing.T) {
+	isolate(t)
+	record := filepath.Join(t.TempDir(), "out")
+	exe := filepath.Join(t.TempDir(), "it's boxherd")
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\nprintf '%s|' \"$BOXHERD_HOME\" \"$@\" > \""+record+"\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	home := `/tmp/a "b" $(id) 'c'`
+	err := openInTerminal(t.Context(), "darwin", []string{"BOXHERD_HOME=" + home}, []string{exe, "setup", "gpu", "--login"},
+		func(ctx context.Context, path string) error { return exec.CommandContext(ctx, path).Run() }, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(record); err != nil || string(got) != home+"|setup|gpu|--login|" {
+		t.Errorf("got %q, %v", got, err)
 	}
 }

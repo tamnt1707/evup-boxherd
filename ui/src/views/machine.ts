@@ -1,5 +1,6 @@
 import { del, get, patch, post, put, segment } from '../lib/api';
 import { h, type Child } from '../lib/dom';
+import { Copier } from '../lib/copy';
 import { since } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
 import {
@@ -42,7 +43,8 @@ export const splitList = (text: string, separator: RegExp): string[] =>
 
 /** The detail of a machine, with what the menu of its row can ask of it. */
 export interface MachineView extends View {
-  setUp(): void;
+  /** Sets up Claude Code, unless that could only fail for want of a login. */
+  setUp(machine: Machine): void;
   setAwake(mode: AwakeMode): void;
   /** Asks before the machine is removed or forgotten. */
   ask(what: 'remove' | 'forget'): void;
@@ -67,6 +69,9 @@ export function machineView(app: App, name: string): MachineView {
    * the same one, whatever a poll brings meanwhile.
    */
   let asked: Login = '';
+  /** What opening a terminal to sign in came to. */
+  let terminal: { opened: boolean; command: string } | undefined;
+  const copier = new Copier(app);
   const actions = {
     awake: new Action(app),
     setup: new Action(app),
@@ -74,6 +79,7 @@ export function machineView(app: App, name: string): MachineView {
     edit: new Action(app),
     remove: new Action(app),
     logout: new Action(app),
+    signIn: new Action(app),
   };
   const path = `/api/machines/${segment(name)}`;
 
@@ -209,6 +215,47 @@ export function machineView(app: App, name: string): MachineView {
       });
     });
 
+  /** With the machine's own login chosen and none there, setup cannot work. */
+  const needsSignIn = (m: Machine) =>
+    !(useToken && app.state.has_token) && m.report !== undefined && !m.report.logged_in;
+
+  const signInThere = () =>
+    void actions.signIn.run(async () => {
+      terminal = undefined;
+      copier.reset();
+      operation = undefined;
+      terminal = await post<{ opened: boolean; command: string }>(`${path}/login/terminal`);
+    });
+
+  /** The sign-in of the machine's own account, which needs a person. */
+  const inTerminal = (m: Machine): Child[] => [
+    h(
+      'p',
+      { class: 'small muted', role: 'status', 'data-key': 'steps' },
+      t(
+        !terminal
+          ? 'ui.claude.sign_in_steps'
+          : terminal.opened
+            ? 'ui.claude.sign_in_opened'
+            : 'ui.claude.sign_in_manual',
+      ),
+    ),
+    errorNotice(actions.signIn.error),
+    h(
+      'div',
+      { 'data-key': 'sign-in' },
+      button(t('ui.claude.sign_in'), signInThere, {
+        class: 'primary',
+        disabled: actions.signIn.busy || m.status === 'offline' || m.pending_removal,
+      }),
+    ),
+    h(
+      'div',
+      { class: 'box', 'data-key': 'login-command' },
+      copier.row('command', terminal?.command ?? `boxherd setup ${m.alias} --login`),
+    ),
+  ];
+
   /** How to sign in and the button that does it. */
   const signIn = (m: Machine): Child[] => {
     const hasToken = app.state.has_token;
@@ -227,31 +274,35 @@ export function machineView(app: App, name: string): MachineView {
           ),
         radio(!(useToken && hasToken), t('ui.claude.keep_login'), () => (useToken = false), false),
       ),
-      !(useToken && hasToken) &&
-        h(
-          'div',
-          { class: 'stack-sm', 'data-key': 'login-command' },
-          h('p', { class: 'small muted' }, t('ui.claude.login_command')),
-          h('code', { class: 'mono' }, `boxherd setup ${m.alias} --login`),
-        ),
-      h('p', { class: 'small muted' }, t('ui.claude.setup_hint')),
-      errorNotice(actions.setup.error),
-      setupStatus(),
-      h(
-        'div',
-        { 'data-key': 'setup' },
-        button(t('ui.claude.setup'), setUp, {
-          class: 'primary',
-          disabled: settingUp() || m.status === 'offline',
-        }),
-      ),
+      needsSignIn(m)
+        ? inTerminal(m)
+        : [
+            !(useToken && hasToken) &&
+              h(
+                'div',
+                { class: 'stack-sm', 'data-key': 'login-command' },
+                h('p', { class: 'small muted' }, t('ui.claude.login_command')),
+                h('code', { class: 'mono' }, `boxherd setup ${m.alias} --login`),
+              ),
+            h('p', { class: 'small muted' }, t('ui.claude.setup_hint')),
+            errorNotice(actions.setup.error),
+            setupStatus(),
+            h(
+              'div',
+              { 'data-key': 'setup' },
+              button(t('ui.claude.setup'), setUp, {
+                class: 'primary',
+                disabled: settingUp() || m.status === 'offline',
+              }),
+            ),
+          ],
     ];
   };
 
   const signOut = (m: Machine): Child[] => [
     busy(m) && h('p', { class: 'small muted' }, t('ui.claude.logout_busy')),
     errorNotice(actions.logout.error),
-    setupStatus(),
+    operation?.state !== 'error' && setupStatus(),
     h(
       'div',
       { 'data-key': 'logout' },
@@ -503,8 +554,8 @@ export function machineView(app: App, name: string): MachineView {
   ];
 
   return {
-    setUp: () => {
-      if (!settingUp()) setUp();
+    setUp: (machine) => {
+      if (!settingUp() && !needsSignIn(machine)) setUp();
     },
     setAwake,
     ask: show,

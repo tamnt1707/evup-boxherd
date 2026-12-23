@@ -135,6 +135,8 @@ export interface Turn {
   model?: string;
   result?: string;
   error?: string;
+  /** The turn failed for want of a login. */
+  signed_out?: boolean;
   denials?: string[];
   started: string;
 }

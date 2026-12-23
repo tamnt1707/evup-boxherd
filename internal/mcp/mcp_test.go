@@ -331,6 +331,16 @@ func TestJobs(t *testing.T) {
 	}
 	failsWith(t, cs, "bad_model", "run_job", map[string]any{"target": "mini", "prompt": "hi", "model": "gpt"})
 	failsWith(t, cs, "bad_model", "reply_job", map[string]any{"name": "picked", "prompt": "hi", "model": "-x"})
+	ok(t, cs, "run_job", map[string]any{"target": "mini", "prompt": "SIGNEDOUT", "name": "out"})
+	out := ok(t, cs, "wait_job", map[string]any{"name": "out"})
+	logged := ok(t, cs, "get_job_log", map[string]any{"name": "out"})
+	if out.Failure == nil || out.Failure.Code != "login_required" || strings.Contains(out.text+logged.text, "/login") {
+		t.Errorf("signed out: %s %s", out.text, logged.text)
+	}
+	// Later jobs need the machine to be set up again.
+	if _, err := h.Setup(context.Background(), "mini", true); err != nil {
+		t.Fatal(err)
+	}
 	failsWith(t, cs, "unknown_job", "reply_job", map[string]any{"name": "nope", "prompt": "hi"})
 	failsWith(t, cs, "unknown_project", "run_job", map[string]any{"target": "mini:nope", "prompt": "hi"})
 	failsWith(t, cs, "bad_name", "run_job", map[string]any{"target": "mini", "prompt": "hi", "name": "Bad Name"})

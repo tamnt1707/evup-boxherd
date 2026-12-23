@@ -61,6 +61,7 @@ result() { # is_error, text, denials
 case "$prompt" in
 *FAIL*) result true "API Error: overloaded" ;;
 *EXPIRED*) result true "API Error: 401 authentication_error" ;;
+*SIGNEDOUT*) result true "Not logged in · Please run /login" ;;
 *CRASH*)
 	echo "boom $CLAUDE_CODE_OAUTH_TOKEN" >&2
 	exit 2

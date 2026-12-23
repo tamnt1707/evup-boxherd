@@ -88,7 +88,7 @@ export function machinesView(app: App, name?: string): View {
             disabled: unusable,
             run: () => {
               reveal(inDetail(alias, '[data-key="claude"]'), { focus: false });
-              onDetail(alias, (d) => d.setUp());
+              onDetail(alias, (d) => d.setUp(m));
             },
           },
       { group: t('ui.awake.label'), items: [awake('off'), awake('jobs'), awake('always')] },

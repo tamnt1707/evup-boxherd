@@ -115,7 +115,7 @@ func (a *app) setupWithLogin(h *host.Host, alias string) (*client.SetupResult, e
 	if err == nil {
 		return res, nil
 	}
-	if code := core.AsError(err).Code; code != "token_invalid" && code != "test_failed" {
+	if code := core.AsError(err).Code; code != "not_signed_in" && code != "test_failed" {
 		return nil, err
 	}
 	if !a.InTTY || a.json {
