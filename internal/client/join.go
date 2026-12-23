@@ -155,8 +155,8 @@ func waitHostKeys(ctx context.Context, d time.Duration) ([]string, error) {
 	}
 }
 
-// authorizedLine lets the host's key in from its addresses and, when the
-// pairing went over the local network, from the subnet this machine is in.
+// authorizedLine lets the host's key in from its addresses and, when a subnet
+// is given, from that subnet of the local network this machine is in.
 func authorizedLine(h core.HostHello, subnet netip.Prefix) (string, error) {
 	k, _, _, _, err := ssh.ParseAuthorizedKey([]byte(h.PublicKey))
 	if err != nil {
@@ -273,15 +273,29 @@ func joinInvite(ctx context.Context, o JoinOptions) (*JoinResult, error) {
 	// Cancelling must interrupt a read, so that the changes made so far are undone.
 	defer context.AfterFunc(ctx, func() { _ = conn.Close() })()
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Minute))
+	// Without Tailscale here, the host's SSH may arrive from somewhere else on
+	// the local network than the addresses it names: a gateway, or its address
+	// there. So its key is also let in from that network's subnet.
+	var subnet netip.Prefix
+	if !HasTailscale() {
+		local, _ := netip.ParseAddrPort(conn.LocalAddr().String())
+		subnet, _ = pairing.Local().Subnet(local.Addr())
+	}
 	enc, dec := json.NewEncoder(conn), json.NewDecoder(io.LimitReader(conn, 64<<10))
 	return pair(ctx, o, link{
-		secret: inv.Secret, fingerprint: inv.Fingerprint, addr: hostAddr, nonce: []byte(core.RandomHex(16)),
+		secret: inv.Secret, fingerprint: inv.Fingerprint, addr: hostAddr, subnet: subnet, nonce: []byte(core.RandomHex(16)),
 		closed: "invite_closed",
 		send:   func(m core.PairMsg) error { return enc.Encode(m) },
 		receive: func() (m core.PairMsg, err error) {
 			return m, dec.Decode(&m)
 		},
 	})
+}
+
+// HasTailscale reports whether this machine has a Tailscale address.
+func HasTailscale() bool {
+	_, err := core.TailscaleAddrs()
+	return err == nil
 }
 
 // joinFound exchanges keys with a host on the network, has the person compare

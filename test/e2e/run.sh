@@ -97,7 +97,8 @@ expect "$out" 'Paired as "mini"'
 expect "$out" "background service could not be started"
 c 'pgrep -x sshd' >/dev/null || fail "sshd was not started"
 expect "$(invite_result)" 'exit=0'
-expect "$(c 'cat .ssh/authorized_keys')" "from=\"$subnet.10\",restrict,pty ssh-ed25519"
+# The client has no Tailscale, so its own subnet is allowed too.
+expect "$(c 'cat .ssh/authorized_keys')" "from=\"$subnet.10,$subnet.0/24\",restrict,pty ssh-ed25519"
 
 step "a used invite is rejected"
 out=$(c "boxherd leave --yes" && c "boxherd join $code --yes --json" || true)

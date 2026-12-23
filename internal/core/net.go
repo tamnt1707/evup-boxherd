@@ -33,9 +33,13 @@ func TailscaleCLI() string {
 }
 
 // TailscaleAddrs returns this machine's Tailscale addresses, IPv4 first.
-// BOXHERD_ADDRS overrides them, for tests and for other private networks.
+// BOXHERD_ADDRS overrides them, for tests and for other private networks; set
+// but empty, it means this machine has none.
 func TailscaleAddrs() ([]string, error) {
-	if v := os.Getenv("BOXHERD_ADDRS"); v != "" {
+	if v, ok := os.LookupEnv("BOXHERD_ADDRS"); ok {
+		if v == "" {
+			return nil, E("no_tailscale")
+		}
 		return strings.Split(v, ","), nil
 	}
 	var out []string

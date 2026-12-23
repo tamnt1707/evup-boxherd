@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,6 +131,28 @@ func TestJoinKeepsSettingsChangedMeanwhile(t *testing.T) {
 		}
 		if !accept && (err == nil || cfg.IsClient()) {
 			t.Errorf("cancelled join: %+v %v", cfg, err)
+		}
+	}
+}
+
+// A machine without Tailscale also lets the host in from the subnet it reaches
+// it through; with Tailscale nothing changes.
+func TestInviteJoinWithoutTailscale(t *testing.T) {
+	for _, tt := range []struct{ tailscale, lan, from string }{
+		{"127.0.0.1", "127.0.0.1/8", `from="127.0.0.1",`},
+		{"", "127.0.0.1/8", `from="127.0.0.1,127.0.0.0/8",`},
+		{"", "", `from="127.0.0.1",`},
+	} {
+		joinable(t)
+		t.Setenv("BOXHERD_ADDRS", tt.tailscale)
+		t.Setenv("BOXHERD_LAN", tt.lan)
+		invite := scriptedHost(t, func() bool { return true })
+		if _, err := Join(context.Background(), JoinOptions{Invite: invite, Alias: "mini"}); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(core.AuthorizedKeysPath())
+		if !strings.HasPrefix(string(b), tt.from) {
+			t.Errorf("tailscale %q, lan %q: %s", tt.tailscale, tt.lan, b)
 		}
 	}
 }

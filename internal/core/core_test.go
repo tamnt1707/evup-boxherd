@@ -198,6 +198,10 @@ func TestTailscaleAddrsOverride(t *testing.T) {
 	if err != nil || len(got) != 2 || got[1] != "fd00::1" {
 		t.Errorf("got %v, %v", got, err)
 	}
+	t.Setenv("BOXHERD_ADDRS", "")
+	if got, err := TailscaleAddrs(); err == nil {
+		t.Errorf("empty override: %v", got)
+	}
 }
 
 func TestBackupKeepsTheOriginal(t *testing.T) {

@@ -52,7 +52,11 @@ func (a *app) joinInvite(code, alias string, yes bool) error {
 	if client.OwnInvite(invite) {
 		return core.E("own_invite")
 	}
-	if err := a.announceJoin(a.p.T("cli.join.key", "addr", strings.Join(invite.Addrs, ", "), "path", core.AuthorizedKeysPath())); err != nil {
+	key := "cli.join.key"
+	if !client.HasTailscale() {
+		key = "cli.join.key_lan"
+	}
+	if err := a.announceJoin(a.p.T(key, "addr", strings.Join(invite.Addrs, ", "), "path", core.AuthorizedKeysPath())); err != nil {
 		return err
 	}
 	if core.LoadConfig().IsHost() {

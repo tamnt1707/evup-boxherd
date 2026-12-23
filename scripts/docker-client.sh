@@ -4,24 +4,19 @@
 # bin/boxherd. The host side uses your real ~/.boxherd.
 #
 #   scripts/docker-client.sh up             build and start the client
-#   scripts/docker-client.sh ui             open the host's UI, able to reach it
+#   scripts/docker-client.sh ui             open the host's UI
+#   scripts/docker-client.sh invite         or make an invite on the command line
 #   scripts/docker-client.sh join <invite>  pair the client with the host
 #   scripts/docker-client.sh down           remove the client
+#
+# BOXHERD_CLIENT_NAME and BOXHERD_CLIENT_PORT run a second client.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-name=boxherd-client
+name=${BOXHERD_CLIENT_NAME:-boxherd-client}
 port=${BOXHERD_CLIENT_PORT:-2222}
 
 mac_addr() { tailscale ip -4 2>/dev/null | head -n 1; }
-# The client sees the host's SSH connections coming from Docker's gateway.
-gateway() { docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$name"; }
-host_env() {
-	local addr
-	addr=$(mac_addr)
-	[ -n "$addr" ] || { echo "Tailscale is not connected" >&2; exit 1; }
-	echo "BOXHERD_ADDRS=$addr,$(gateway)"
-}
 
 case "${1:-}" in
 up)
@@ -31,19 +26,19 @@ up)
 	case "$arch" in aarch64 | arm64) arch=arm64 ;; x86_64 | amd64) arch=amd64 ;; *) echo "unknown architecture $arch" >&2; exit 1 ;; esac
 	(cd "$root" && CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -o "$context/boxherd" ./cmd/boxherd)
 	cp "$root/scripts/docker-client/Dockerfile" "$root/test/e2e/systemctl" "$context/"
-	docker build -q -t "$name" "$context" >/dev/null
+	docker build -q --build-arg "SSH_PORT=$port" -t "$name" "$context" >/dev/null
 	docker rm -f "$name" >/dev/null 2>&1 || true
 	addr=$(mac_addr)
 	[ -n "$addr" ] || { echo "Tailscale is not connected" >&2; exit 1; }
 	docker run -d --init --name "$name" --hostname docker-box -p "$addr:$port:$port" \
 		-e BOXHERD_SSH_PORT="$port" "$name" >/dev/null
-	echo "Client is running. Next: $0 ui  (or: $(host_env) boxherd invite)"
+	echo "Client is running. Next: $0 ui  (or: $0 invite)"
 	;;
 ui)
-	env "$(host_env)" "$root/bin/boxherd" ui
+	"$root/bin/boxherd" ui
 	;;
 invite)
-	env "$(host_env)" "$root/bin/boxherd" invite
+	"$root/bin/boxherd" invite
 	;;
 join)
 	[ $# -eq 2 ] || { echo "usage: $0 join <invite>" >&2; exit 2; }
@@ -55,7 +50,7 @@ down)
 	docker rm -f "$name"
 	;;
 *)
-	sed -n '2,10p' "$0" >&2
+	sed -n '2,13p' "$0" >&2
 	exit 2
 	;;
 esac
