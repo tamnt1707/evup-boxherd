@@ -5,7 +5,15 @@ import { rowFigure, rowNote, summary } from '../lib/machine';
 import { pick, type Route } from '../lib/router';
 import type { Machine, Machines } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
-import { button, errorNotice, iconButton, machineLook, mark, spinner } from '../lib/widgets';
+import {
+  button,
+  errorNotice,
+  iconButton,
+  machineLook,
+  mark,
+  spinner,
+  statusLabel,
+} from '../lib/widgets';
 import { AddMachine } from './addMachine';
 import { machineView } from './machine';
 
@@ -38,7 +46,7 @@ export function machinesView(app: App, name?: string): View {
           href: `#/machines/${segment(m.alias)}`,
           'aria-current': m.alias === shown ? 'true' : false,
         },
-        mark(look, t(`ui.status.${look}`)),
+        mark(look, statusLabel(m, checked)),
         h('strong', {}, m.alias),
         h('span', { class: 'figure' }, rowFigure(m, checked)),
         h('span', { class: 'note' }, rowNote(m)),

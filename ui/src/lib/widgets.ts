@@ -56,9 +56,23 @@ export function mark(look: Look | JobState, label: string): HTMLElement {
   );
 }
 
+export const PROBLEMS: Record<string, UiKey> = {
+  claude_missing: 'ui.problem.claude_missing',
+  claude_old: 'ui.problem.claude_old',
+  claude_failing: 'ui.problem.claude_failing',
+  logged_out: 'ui.problem.logged_out',
+};
+
+/** The status in words. "Needs attention" says nothing, so the reason stands for it. */
+export function statusLabel(machine: Machine, checked: boolean): string {
+  const look = machineLook(machine, checked);
+  const reason = look === 'attention' ? PROBLEMS[machine.problem ?? ''] : undefined;
+  return t(reason ?? `ui.status.${look}`);
+}
+
 export const statusChip = (machine: Machine, checked: boolean): HTMLElement => {
   const look = machineLook(machine, checked);
-  return chip(look, t(`ui.status.${look}`));
+  return chip(look, statusLabel(machine, checked));
 };
 
 export const jobChip = (state: JobState): HTMLElement => chip(state, t(`ui.state.${state}`));

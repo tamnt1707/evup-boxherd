@@ -92,7 +92,7 @@ describe('a row', () => {
     expect(rowFigure(machine('a'), true)).toBe('CPU 12%');
     expect(rowFigure(machine('a', { status: 'working' }), true)).toBe('CPU 12%');
     expect(rowFigure(machine('a', { status: 'attention', problem: 'logged_out' }), true)).toBe(
-      'Logged out',
+      'Not signed in to Claude',
     );
     expect(rowFigure(machine('a', { status: 'attention', problem: 'odd' }), true)).toBe(
       'Needs attention',

@@ -1,8 +1,8 @@
 import { h, type Child } from './dom';
 import { ago, bytes, duration, number, since } from './format';
-import { errorText, t, type UiKey } from './i18n';
+import { errorText, t } from './i18n';
 import type { Machine, Machines } from './types';
-import { machineLook, meters, sparkline } from './widgets';
+import { machineLook, meters, PROBLEMS, sparkline } from './widgets';
 
 export interface Totals {
   total: number;
@@ -56,13 +56,6 @@ export function summary(machines: Machines): string {
     );
   return parts.join(' · ');
 }
-
-const PROBLEMS: Record<string, UiKey> = {
-  claude_missing: 'ui.problem.claude_missing',
-  claude_old: 'ui.problem.claude_old',
-  claude_failing: 'ui.problem.claude_failing',
-  logged_out: 'ui.problem.logged_out',
-};
 
 /** Whether setting up Claude Code is what a machine needs. */
 export const needsSetup = (machine: Machine): boolean =>

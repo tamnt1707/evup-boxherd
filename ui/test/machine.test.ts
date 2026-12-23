@@ -68,6 +68,13 @@ describe('machine screen', () => {
     expect(screen.button(en['ui.claude.setup'])).toHaveLength(1);
   });
 
+  it('names the reason instead of "needs attention"', async () => {
+    const screen = await open(true, { ...box, status: 'attention', problem: 'claude_missing' });
+    const header = screen.page().querySelector('header')?.textContent;
+    expect(header).toContain(en['ui.problem.claude_missing']);
+    expect(header).not.toContain(en['ui.status.attention']);
+  });
+
   it('offers to forget a machine whose cleanup cannot be verified', async () => {
     const screen = await open(true);
     expect(screen.button(en['ui.remove.forget'])).toHaveLength(0);
