@@ -6,8 +6,7 @@ hold both roles. All control goes from the host to a client over SSH, on your
 [Tailscale](https://tailscale.com) network, or on your local network when the
 machine was added there. The client opens no control port.
 
-[Latest release](https://github.com/tamnt1707/evup-boxherd/releases/latest) ·
-[Tiếng Việt](#cài-đặt)
+[Latest release](https://github.com/tamnt1707/evup-boxherd/releases/latest)
 
 ## Install
 
@@ -43,35 +42,6 @@ else to `~/Applications`; quit Boxherd before updating it. The command goes to
 `/usr/local/bin`, else `~/.local/bin`. `BOXHERD_VERSION` picks a release,
 `BOXHERD_APP_DIR` and `BOXHERD_BIN_DIR` another directory; set them on the `sh`
 side of the pipe, as in `… | BOXHERD_VERSION=0.1.0 sh`.
-
-### Cài đặt
-
-[Bản phát hành mới nhất](https://github.com/tamnt1707/evup-boxherd/releases/latest)
-
-Ứng dụng Mac (macOS 13 trở lên, chip Apple hoặc Intel):
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/tamnt1707/evup-boxherd/main/scripts/get-app.sh | sh
-```
-
-Chỉ dòng lệnh (macOS hoặc Linux):
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/tamnt1707/evup-boxherd/main/scripts/get.sh | sh
-```
-
-Từ mã nguồn (cần Go, Node, pnpm; ứng dụng cần thêm Xcode command line tools):
-`make install` cho lệnh, `make app-install` cho ứng dụng.
-
-**Ứng dụng chưa được ký bằng Developer ID và chưa notarize.** Lệnh cài ở trên
-tải về không bị gắn cờ cách ly nên mở được ngay. File `.dmg` tải bằng trình
-duyệt sẽ bị chặn lần đầu: mở Boxherd một lần, đóng cảnh báo, rồi chọn **Open
-Anyway** trong **System Settings → Privacy & Security**.
-
-Tailscale, signed in to the same network on both sides, is recommended. Without
-it, a machine can be added and used over the local network (see
-[Without an invite](#without-an-invite)). Clients also need an
-SSH server: built into macOS (Remote Login), `openssh-server` on Linux.
 
 ## Quick start
 
@@ -359,58 +329,6 @@ machine**, and run `scripts/docker-client.sh join <invite>`. Remove it with
 `scripts/docker-client.sh join` without an invite finds this host instead. The host side uses your real `~/.boxherd`. The
 container has no Tailscale, so the host's key is also accepted from the Docker
 network it is on; no `BOXHERD_ADDRS` is needed.
-
-## Bắt đầu nhanh
-
-Boxherd quản lý nhiều máy macOS/Linux của bạn từ một **máy chủ** và giao việc
-cho Claude Code trên các **máy khách**. Nên cài Tailscale trên cả hai máy; không
-có thì vẫn dùng được trong cùng mạng nội bộ.
-
-Cài đặt ở [đầu trang](#cài-đặt). Trên máy Mac đã có ứng dụng, lệnh `boxherd` lấy
-ở **Cài đặt → Dòng lệnh**.
-
-```sh
-boxherd init                        # trên máy chủ
-boxherd invite                      # in ra lệnh: boxherd join bh1.…
-
-boxherd join bh1.… --alias mini     # trên máy muốn thêm
-
-claude setup-token                  # trên máy chủ, một lần
-boxherd token set                   # dán token (không hiển thị)
-boxherd setup mini                  # cài và kiểm tra Claude Code
-boxherd ls --watch                  # theo dõi trạng thái, độ trễ, CPU, RAM
-boxherd run mini "kiểm tra dung lượng đĩa và báo lại" --name dia
-boxherd reply dia "dọn bớt file tạm"
-boxherd ui                          # giao diện web
-```
-
-Không cần lời mời: chạy `boxherd accept` trên máy chủ (hoặc bật **Cho máy mới
-tìm thấy máy này** trong giao diện), rồi chạy `boxherd join` trên máy mới (hoặc
-mở **Kết nối**). Hai máy hiện một mã 6 số; chỉ xác nhận khi hai mã giống nhau.
-
-Chọn model: thêm `--model opus|sonnet|haiku|fable` vào `run` hoặc `reply` (MCP:
-tham số `model`). Không chọn thì `run` dùng mặc định của máy đó, `reply` giữ
-model của công việc. Máy chạy Boxherd cũ sẽ báo cần cập nhật chứ không bỏ qua.
-
-Đăng nhập bằng tài khoản riêng của máy cần người mở link và dán mã:
-`boxherd setup <máy> --login` làm việc đó trong terminal; trong giao diện, nút
-**Đăng nhập trong Terminal** ở trang của máy mở terminal chạy lệnh này.
-
-Đăng xuất Claude Code trên một máy: `boxherd logout mini`. Lệnh gỡ token dùng
-chung; nếu máy đó dùng đăng nhập riêng thì chạy `claude auth logout` ở đó, tức
-là đăng xuất người dùng đó cả ngoài Boxherd. Lệnh hỏi lại trước khi làm và bị
-từ chối khi máy đó đang chạy công việc. Máy còn đăng nhập riêng sau khi gỡ token
-sẽ dùng đăng nhập đó.
-
-Thêm `--lang vi` để dùng tiếng Việt nếu hệ thống đang để tiếng Anh. Để ngắt một
-máy khách khỏi máy chủ, chạy `boxherd leave` ngay trên máy đó.
-
-Một máy có thể vừa là máy chủ, vừa là máy khách của **một** máy chủ khác (chạy
-`boxherd init` trên máy khách, hoặc `boxherd join` trên máy chủ). Khi đó ai kiểm
-soát máy chủ ở trên sẽ chạy được lệnh trên máy này, và từ đây trên các máy bạn
-đang quản lý.
-
-Boxherd dùng giấy phép [Apache 2.0](LICENSE).
 
 ## License
 
