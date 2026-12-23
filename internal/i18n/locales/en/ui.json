@@ -258,6 +258,10 @@
   "ui.settings.token_field": "New token",
   "ui.settings.token_save": "Save token",
   "ui.settings.token_remove": "Remove token",
+  "ui.settings.mcp": "Claude Desktop",
+  "ui.settings.mcp_hint": "Let Claude Desktop hand work to your machines. Add this to its configuration file; if the file already has \"mcpServers\", add only the \"boxherd\" entry inside it.",
+  "ui.settings.mcp_file": "Configuration file: {file}",
+  "ui.settings.mcp_restart": "Then quit Claude Desktop completely and open it again. Boxherd does not change that file itself.",
   "ui.settings.about": "Version {version}",
   "ui.settings.host_too_body": "Manage other machines from this one, while its host keeps managing it.",
   "ui.settings.host_too": "Use as host too"

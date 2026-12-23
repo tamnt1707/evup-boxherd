@@ -97,7 +97,8 @@ speaks the [Model Context Protocol](https://modelcontextprotocol.io) on stdin
 and stdout, and opens no network port. Add it to Claude Desktop's configuration
 (macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`,
 Linux: `~/.config/Claude/claude_desktop_config.json`), with the absolute path of
-your `boxherd`, then quit and reopen Claude Desktop:
+your `boxherd`, then quit and reopen Claude Desktop. **Settings** on a host
+shows this with the right path filled in:
 
 ```json
 {

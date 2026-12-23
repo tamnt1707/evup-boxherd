@@ -149,6 +149,8 @@ type stateView struct {
 	Version    string `json:"version"`
 	Alias      string `json:"alias"`
 	HostAddr   string `json:"host_addr"`
+	// MCP is how Claude Desktop connects to this machine; only a host has it.
+	MCP *mcpView `json:"mcp,omitempty"`
 }
 
 func (s *server) getState(*http.Request) (any, error) {
@@ -163,7 +165,41 @@ func (s *server) getState(*http.Request) (any, error) {
 	if u, err := user.Current(); err == nil {
 		v.User = u.Username
 	}
+	if exe, err := os.Executable(); err == nil && cfg.IsHost() {
+		// Claude Desktop does not inherit this process's environment.
+		m := desktopConfig(runtime.GOOS, exe, os.Getenv("BOXHERD_HOME"))
+		v.MCP = &m
+	}
 	return v, nil
+}
+
+// mcpView is shown in Settings, for the person to copy. Boxherd never edits
+// Claude Desktop's configuration itself.
+type mcpView struct {
+	Config string `json:"config"` // the JSON to put in the file
+	File   string `json:"file"`
+}
+
+func desktopConfig(goos, exe, home string) mcpView {
+	type serverConfig struct {
+		Command string            `json:"command"`
+		Args    []string          `json:"args"`
+		Env     map[string]string `json:"env,omitempty"`
+	}
+	c := serverConfig{Command: exe, Args: []string{"mcp"}}
+	if home != "" {
+		c.Env = map[string]string{"BOXHERD_HOME": home}
+	}
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(map[string]any{"mcpServers": map[string]serverConfig{"boxherd": c}}) // strings only: it cannot fail
+	dir := "~/.config"
+	if goos == "darwin" {
+		dir = "~/Library/Application Support"
+	}
+	return mcpView{Config: strings.TrimSpace(b.String()), File: dir + "/Claude/claude_desktop_config.json"}
 }
 
 func (s *server) postRole(r *http.Request) (any, error) {

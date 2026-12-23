@@ -14,6 +14,7 @@ The spec is `HANDOFF.md`. Read this file first, then `README.md`.
   - `make dmg`: a drag-and-drop installer for this Mac's architecture; "Get a token" in Settings opens `claude setup-token` in a terminal.
   - macOS look: system colors, font and control sizes; in the app, an inset title bar and a translucent sidebar.
   - Dual role: a machine may be a host and the client of one other host. Separate tokens (`claude-token`, `client-claude-token`); old configurations are converted when read.
+  - MCP server: `boxherd mcp` (stdio, on a host) lets Claude Desktop list machines and run, follow, continue and stop jobs; Settings shows the configuration to copy.
 - The repository is on GitHub (`origin`: `tamnt1707/evup-boxherd`). GitHub Actions only builds (push to `main`) and releases (a `v*` tag: binaries and the `.dmg`). Tests and lint run locally: `make check`, `make e2e`. The release job has never run.
 - Last local check, after the dual role: `make check` (lint 0 issues, 130 UI tests), `make e2e`, `make app` and `make app-check` pass.
 
@@ -24,12 +25,13 @@ The spec is `HANDOFF.md`. Read this file first, then `README.md`.
 - Mac app: the window itself after the macOS restyle (dragging, double-click to zoom, traffic lights, translucency over a bright desktop); pairing this Mac from the app.
 - `.dmg`: not rebuilt after the dual role; installing on another Mac and the Gatekeeper "Open Anyway" steps.
 - "Get a token" opening a real terminal, on macOS and on Linux desktops.
+- MCP: tested with the SDK's client and a handshake with the built binary, not with Claude Desktop itself. `e2e` does not exercise it.
 - The UI in Safari and Firefox; the redirect-file launch.
 
 ## Next
 
 1. The items above.
-2. After V1: MCP server, approvals in the UI, Windows.
+2. After V1: approvals in the UI, Windows.
 
 ## Known limits
 

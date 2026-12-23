@@ -11,7 +11,8 @@ export function settingsView(app: App): View {
   const terminal = new Action(app);
   const role = new Action(app);
   let launch: { opened: boolean; command: string } | undefined;
-  let copied = false;
+  // The text last put on the clipboard, so that only its button says so.
+  let copied = '';
   let token = '';
   let saved = false;
   // What was just picked, shown while it is being saved.
@@ -41,29 +42,48 @@ export function settingsView(app: App): View {
   const getToken = () =>
     void terminal.run(async () => {
       launch = undefined;
-      copied = false;
+      copied = '';
       launch = await post<{ opened: boolean; command: string }>('/api/token/terminal');
     });
 
-  const copy = async (command: string) => {
+  const copy = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(command);
-      copied = true;
+      await navigator.clipboard.writeText(text);
+      copied = text;
     } catch {
-      // Without clipboard access the command stays selectable.
+      // Without clipboard access the text stays selectable.
     }
     app.render();
   };
 
-  const manual = (command: string) => [
-    h('p', { class: 'small', role: 'status' }, t('ui.settings.token_manual')),
-    h('pre', { class: 'command' }, command),
+  const copyable = (text: string) => [
+    h('pre', { class: 'command' }, text),
     h(
       'div',
       {},
-      button(t(copied ? 'ui.app.copied' : 'ui.app.copy'), () => void copy(command)),
+      button(t(copied === text ? 'ui.app.copied' : 'ui.app.copy'), () => void copy(text)),
     ),
   ];
+
+  const manual = (command: string) => [
+    h('p', { class: 'small', role: 'status' }, t('ui.settings.token_manual')),
+    ...copyable(command),
+  ];
+
+  const claudeDesktop = ({ config, file }: { config: string; file: string }) =>
+    h(
+      'section',
+      { class: 'section', 'data-key': 'mcp' },
+      h('h2', {}, t('ui.settings.mcp')),
+      h(
+        'div',
+        { class: 'box pad stack' },
+        h('p', {}, t('ui.settings.mcp_hint')),
+        h('p', { class: 'small muted' }, t('ui.settings.mcp_file', { file })),
+        ...copyable(config),
+        h('p', { class: 'small' }, t('ui.settings.mcp_restart')),
+      ),
+    );
 
   // The button, then what to do next. Keyed, so the form below is left alone.
   const tokenGet = () =>
@@ -190,6 +210,7 @@ export function settingsView(app: App): View {
               ),
             ),
           ),
+        app.state.mcp && claudeDesktop(app.state.mcp),
         h('p', { class: 'small muted' }, t('ui.settings.about', { version: app.state.version })),
       ),
     ],

@@ -134,3 +134,43 @@ describe('settings: the second role', () => {
     }
   });
 });
+
+/** Renders Settings on a host that says how to connect Claude Desktop. */
+function withMCP(mcp?: { config: string; file: string }) {
+  const root = h('div', {});
+  const app = {
+    state: { is_host: true, is_client: false, has_token: true, lang: '', theme: 'system', mcp },
+    render: () => {
+      morph(root, [h('div', {}, view.render())]);
+    },
+    fail: () => undefined,
+    reload: () => Promise.resolve(),
+  } as unknown as App;
+  const view = settingsView(app);
+  app.render();
+  return root;
+}
+
+describe('settings: Claude Desktop', () => {
+  const mcp = { config: '{"mcpServers": {}}', file: '~/claude_desktop_config.json' };
+
+  it('shows the configuration, where it goes and to restart, and copies it', async () => {
+    const written: string[] = [];
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: (text: string) => Promise.resolve(void written.push(text)) },
+    });
+    const root = withMCP(mcp);
+    expect(root.querySelector('pre.command')?.textContent).toBe(mcp.config);
+    expect(root.textContent).toContain(mcp.file);
+    expect(root.textContent).toContain(en['ui.settings.mcp_restart']);
+    const button = (text: string) =>
+      [...root.querySelectorAll('button')].find((b) => b.textContent === text);
+    button('Copy')?.click();
+    await vi.waitFor(() => expect(button('Copied')).toBeDefined());
+    expect(written).toEqual([mcp.config]);
+  });
+
+  it('is not shown without a configuration', () => {
+    expect(withMCP().textContent).not.toContain(en['ui.settings.mcp']);
+  });
+});

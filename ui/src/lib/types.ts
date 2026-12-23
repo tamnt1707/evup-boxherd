@@ -27,6 +27,8 @@ export interface AppState extends Roles {
   version: string;
   alias: string;
   host_addr: string;
+  /** How Claude Desktop connects to this machine; only on a host. */
+  mcp?: { config: string; file: string };
 }
 
 export interface Metrics {

@@ -6,6 +6,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -513,5 +516,53 @@ func TestServeListensOnLoopbackAndStops(t *testing.T) {
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestStateShowsHowToConnectClaudeDesktop(t *testing.T) {
+	a := newAPI(t)
+	var state stateView
+	a.call("GET", "/api/state", "", &state)
+	if state.MCP != nil {
+		t.Fatalf("a machine that is not a host offers MCP: %+v", state.MCP)
+	}
+	a.call("POST", "/api/role", `{"role":"host"}`, nil)
+	a.call("GET", "/api/state", "", &state)
+	if state.MCP == nil {
+		t.Fatal("no MCP configuration")
+	}
+	var config struct {
+		MCPServers map[string]struct {
+			Command string            `json:"command"`
+			Args    []string          `json:"args"`
+			Env     map[string]string `json:"env"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal([]byte(state.MCP.Config), &config); err != nil {
+		t.Fatalf("%v\n%s", err, state.MCP.Config)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := config.MCPServers["boxherd"]
+	// This test runs with BOXHERD_HOME set, which Claude Desktop does not inherit.
+	if s.Command != exe || !filepath.IsAbs(s.Command) || !slices.Equal(s.Args, []string{"mcp"}) || s.Env["BOXHERD_HOME"] != core.Home() {
+		t.Errorf("config = %s", state.MCP.Config)
+	}
+	if !strings.HasSuffix(state.MCP.File, "/Claude/claude_desktop_config.json") {
+		t.Errorf("file = %q", state.MCP.File)
+	}
+}
+
+func TestClaudeDesktopConfig(t *testing.T) {
+	const exe = "/Applications/Boxherd.app/Contents/MacOS/Boxherd"
+	got := desktopConfig("darwin", exe, "")
+	if got.File != "~/Library/Application Support/Claude/claude_desktop_config.json" || strings.Contains(got.Config, "env") ||
+		!strings.Contains(got.Config, `"command": "`+exe+`"`) {
+		t.Errorf("%+v", got)
+	}
+	if got := desktopConfig("linux", "/usr/bin/boxherd", ""); got.File != "~/.config/Claude/claude_desktop_config.json" {
+		t.Errorf("file = %q", got.File)
 	}
 }

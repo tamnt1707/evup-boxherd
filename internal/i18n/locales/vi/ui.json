@@ -258,6 +258,10 @@
   "ui.settings.token_field": "Token mới",
   "ui.settings.token_save": "Lưu token",
   "ui.settings.token_remove": "Xóa token",
+  "ui.settings.mcp": "Claude Desktop",
+  "ui.settings.mcp_hint": "Cho Claude Desktop giao việc cho các máy của bạn. Thêm đoạn này vào file cấu hình của nó; nếu file đã có \"mcpServers\" thì chỉ thêm mục \"boxherd\" vào trong đó.",
+  "ui.settings.mcp_file": "File cấu hình: {file}",
+  "ui.settings.mcp_restart": "Sau đó thoát hẳn Claude Desktop rồi mở lại. Boxherd không tự sửa file đó.",
   "ui.settings.about": "Phiên bản {version}",
   "ui.settings.host_too_body": "Quản lý các máy khác từ máy này, trong khi máy chủ của nó vẫn quản lý nó.",
   "ui.settings.host_too": "Dùng làm cả máy chủ"
