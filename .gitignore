@@ -1,0 +1,10 @@
+/bin/
+/dist/
+/ui/node_modules/
+/ui/dist/
+/ui/.astro/
+/internal/web/static/*
+!/internal/web/static/.keep
+.DS_Store
+*.test
+*.out
