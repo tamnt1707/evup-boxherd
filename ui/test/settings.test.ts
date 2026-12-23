@@ -55,10 +55,10 @@ function open(opened: boolean) {
 }
 
 describe('settings: get a token', () => {
-  it('has the button above the token field', () => {
+  it('has the token field above the button', () => {
     const { button, field } = open(true);
     const order = button('Get a token')?.compareDocumentPosition(field()) ?? 0;
-    expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(order & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it('opens a terminal and leaves the token field alone', async () => {

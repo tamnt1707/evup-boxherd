@@ -9,12 +9,14 @@ import {
   button,
   confirmDialog,
   errorNotice,
-  field,
-  form,
+  fieldRow,
+  group,
   input,
   notice,
+  row,
   spinner,
   textarea,
+  warning,
 } from '../lib/widgets';
 
 /** The stages Join reports. The SSH ones appear only when they are needed. */
@@ -58,77 +60,86 @@ export function connectView(app: App): View {
       draft.alias ||= plan.alias;
     });
 
+  // Connecting from a host gives the other host a way to its machines.
+  const dual = () => app.state.is_host && warning('dual', t('ui.warn.dual'));
+
   const inviteForm = () =>
-    h(
-      'section',
-      { class: 'box pad', 'data-key': 'invite' },
-      form(
-        reviewChanges,
-        field(
-          'ui.connect.invite',
-          'invite',
-          textarea(draft.invite, (v) => (draft.invite = v), {
-            required: true,
-            rows: 4,
-            class: 'mono',
-            spellcheck: 'false',
-          }),
-          'ui.connect.invite_hint',
-        ),
-        errorNotice(review.error),
+    group(
+      'invite',
+      {
+        onsubmit: reviewChanges,
+        footer: [
+          h('p', { id: 'invite-hint' }, t('ui.connect.invite_hint')),
+          dual(),
+          errorNotice(review.error),
+        ],
+      },
+      fieldRow(
+        'ui.connect.invite',
+        'invite',
+        textarea(draft.invite, (v) => (draft.invite = v), {
+          required: true,
+          rows: 2,
+          class: 'mono',
+          spellcheck: 'false',
+        }),
+        { hint: 'invite-hint' },
+      ),
+      h(
+        'div',
+        { class: 'line end' },
         h(
-          'div',
-          {},
-          h(
-            'button',
-            { type: 'submit', class: 'primary', disabled: review.busy },
-            t('ui.connect.review'),
-          ),
+          'button',
+          { type: 'submit', class: 'primary', disabled: review.busy },
+          t('ui.connect.review'),
         ),
       ),
     );
 
   const changes = (p: JoinPlan) =>
-    h(
-      'section',
-      { class: 'box pad stack', 'data-key': 'changes' },
-      h('h2', {}, t('ui.connect.changes')),
-      h(
-        'ul',
-        {},
-        h('li', {}, t(p.ssh_command ? 'ui.connect.change_ssh' : 'ui.connect.change_ssh_on')),
-        h('li', {}, t('ui.connect.change_key', { addrs: p.host_addrs.join(', ') })),
-        h('li', {}, t('ui.connect.change_service')),
-        h('li', {}, t('ui.connect.change_config')),
-      ),
-      notice('warn', t('ui.warn.run_as', { user: app.state.user })),
-      form(
-        () =>
+    group(
+      'changes',
+      {
+        title: t('ui.connect.changes'),
+        onsubmit: () =>
           void connect.run(async () => {
             join = await post<JoinView>('/api/join', {
               invite: draft.invite.trim(),
               alias: draft.alias.trim(),
             });
           }),
-        field(
-          'ui.connect.alias',
-          'alias',
-          input(draft.alias, (v) => (draft.alias = v), { required: true }),
-          'ui.edit.alias_hint',
-        ),
-        errorNotice(connect.error),
+        footer: [h('p', { id: 'alias-hint' }, t('ui.edit.alias_hint')), errorNotice(connect.error)],
+      },
+      ...[
+        t(p.ssh_command ? 'ui.connect.change_ssh' : 'ui.connect.change_ssh_on'),
+        t('ui.connect.change_key', { addrs: p.host_addrs.join(', ') }),
+        t('ui.connect.change_service'),
+        t('ui.connect.change_config'),
+      ].map((text, i) => h('p', { class: 'pad', 'data-key': `change-${i}` }, text)),
+      fieldRow(
+        'ui.connect.alias',
+        'alias',
+        input(draft.alias, (v) => (draft.alias = v), { required: true }),
+        { hint: 'alias-hint' },
+      ),
+      // In the box, above the buttons: read before connecting, however small the window.
+      h(
+        'div',
+        { class: 'pad stack-sm', 'data-key': 'warnings' },
+        warning('run-as', t('ui.warn.run_as', { user: app.state.user })),
+        dual(),
+      ),
+      h(
+        'div',
+        { class: 'line' },
+        button(t('ui.connect.back'), () => {
+          plan = undefined;
+          app.render();
+        }),
         h(
-          'div',
-          { class: 'row between' },
-          button(t('ui.connect.back'), () => {
-            plan = undefined;
-            app.render();
-          }),
-          h(
-            'button',
-            { type: 'submit', class: 'primary', disabled: connect.busy },
-            t('ui.connect.confirm'),
-          ),
+          'button',
+          { type: 'submit', class: 'primary', disabled: connect.busy },
+          t('ui.connect.confirm'),
         ),
       ),
     );
@@ -140,31 +151,34 @@ export function connectView(app: App): View {
       Boolean(join.command) || current === 'enabling_ssh' || current === 'manual_ssh',
     );
     const at = stages.indexOf(current);
-    return h(
-      'section',
-      { class: 'box pad stack', 'data-key': 'progress' },
-      h('h2', {}, t('ui.connect.progress')),
+    return group(
+      'progress',
+      { title: t('ui.connect.progress') },
       h(
-        'ol',
-        { class: 'steps', 'aria-live': 'polite' },
-        stages.map((stage, i) =>
-          h(
-            'li',
-            {
-              'data-key': stage,
-              class: i < at ? 'done' : i === at ? 'current' : '',
-              'aria-current': i === at ? 'step' : false,
-            },
-            t(`ui.connect.stage_${stage}` as UiKey),
-            i < at && ` ${t('ui.connect.stage_done')}`,
-            i === at && ` ${t('ui.connect.stage_current')}`,
+        'div',
+        { class: 'pad', 'data-key': 'stages' },
+        h(
+          'ol',
+          { class: 'steps', 'aria-live': 'polite' },
+          stages.map((stage, i) =>
+            h(
+              'li',
+              {
+                'data-key': stage,
+                class: i < at ? 'done' : i === at ? 'current' : '',
+                'aria-current': i === at ? 'step' : false,
+              },
+              t(`ui.connect.stage_${stage}` as UiKey),
+              i < at && ` ${t('ui.connect.stage_done')}`,
+              i === at && ` ${t('ui.connect.stage_current')}`,
+            ),
           ),
         ),
       ),
       current === 'manual_ssh' && manual(),
       h(
         'div',
-        {},
+        { class: 'line end', 'data-key': 'cancel' },
         button(t('ui.connect.cancel'), () => void del('/api/join')),
       ),
     );
@@ -172,17 +186,14 @@ export function connectView(app: App): View {
 
   const manual = () => {
     const mac = app.state.platform === 'darwin';
-    return notice(
-      'warn',
-      h(
-        'div',
-        { class: 'stack-sm' },
-        h('strong', {}, t('ui.connect.manual_title')),
-        h('p', {}, t(mac ? 'ui.connect.manual_mac' : 'ui.connect.manual_linux')),
-        join.command &&
-          h('pre', { class: 'command' }, manualCommand(app.state.platform, join.command)),
-        h('p', { class: 'small' }, t('ui.connect.manual_wait')),
-      ),
+    return h(
+      'div',
+      { class: 'pad stack-sm', 'data-key': 'manual' },
+      warning('manual-title', t('ui.connect.manual_title')),
+      h('p', {}, t(mac ? 'ui.connect.manual_mac' : 'ui.connect.manual_linux')),
+      join.command &&
+        h('pre', { class: 'command' }, manualCommand(app.state.platform, join.command)),
+      h('p', { class: 'small muted' }, t('ui.connect.manual_wait')),
     );
   };
 
@@ -190,12 +201,7 @@ export function connectView(app: App): View {
     join.state === 'error' && join.error && notice('error', errorText(join.error));
 
   const fact = (label: UiKey, value: Child) =>
-    h(
-      'div',
-      { class: 'line', 'data-key': label },
-      h('span', {}, t(label)),
-      h('span', { class: 'muted' }, value),
-    );
+    row(label, h('span', {}, t(label)), h('span', { class: 'muted' }, value));
 
   const setAwake = (mode: AwakeMode) => {
     chosen = mode;
@@ -212,82 +218,69 @@ export function connectView(app: App): View {
   const paired = (v: ClientView) => {
     const report = v.report;
     const running = report?.running ?? [];
-    const warning = join.result?.warning;
+    const caveat = join.result?.warning;
     return [
       join.state === 'done' && notice('ok', t('ui.connect.done', { name: v.alias })),
-      warning && notice('warn', errorText(warning)),
-      h(
-        'section',
-        { class: 'section', 'data-key': 'status' },
-        h('h2', {}, t('ui.client.paired', { addr: v.host_addr })),
-        h(
-          'div',
-          { class: 'box' },
-          fact('ui.client.name', v.alias),
-          fact('ui.client.ssh', t(v.ssh_on ? 'ui.client.on' : 'ui.client.off')),
-          fact(
-            'ui.client.service',
-            t(report?.service ? 'ui.client.running' : 'ui.client.not_running'),
-          ),
-          fact(
-            'ui.claude.title',
-            report && report.claude_version !== '' ? report.claude_version : t('ui.claude.missing'),
-          ),
-          fact(
-            'ui.claude.login',
-            t(report?.logged_in ? 'ui.claude.logged_in' : 'ui.claude.logged_out'),
-          ),
-          h(
-            'div',
-            { class: 'line', 'data-key': 'awake' },
-            h('span', {}, t('ui.awake.label')),
-            awakeGroup(chosen ?? v.awake, setAwake, action.busy),
-          ),
-          h(
-            'div',
-            { class: 'pad stack-sm', 'data-key': 'limits' },
+      caveat && notice('warn', errorText(caveat)),
+      group(
+        'status',
+        {
+          title: t('ui.client.paired', { addr: v.host_addr }),
+          footer: [
             report?.awake_error &&
-              notice('warn', t('ui.awake.refused', { detail: report.awake_error })),
-            h('p', { class: 'small muted' }, t('ui.awake.limits')),
-          ),
+              warning('refused', t('ui.awake.refused', { detail: report.awake_error })),
+            h('p', { 'data-key': 'limits' }, t('ui.awake.limits')),
+          ],
+        },
+        fact('ui.client.name', v.alias),
+        fact('ui.client.ssh', t(v.ssh_on ? 'ui.client.on' : 'ui.client.off')),
+        fact(
+          'ui.client.service',
+          t(report?.service ? 'ui.client.running' : 'ui.client.not_running'),
+        ),
+        fact(
+          'ui.claude.title',
+          report && report.claude_version !== '' ? report.claude_version : t('ui.claude.missing'),
+        ),
+        fact(
+          'ui.claude.login',
+          t(report?.logged_in ? 'ui.claude.logged_in' : 'ui.claude.logged_out'),
+        ),
+        row(
+          'awake',
+          h('span', {}, t('ui.awake.label')),
+          awakeGroup(chosen ?? v.awake, setAwake, action.busy),
         ),
       ),
-      h(
-        'section',
-        { class: 'section', 'data-key': 'jobs' },
-        h('h2', {}, t('ui.client.jobs')),
-        h(
-          'div',
-          { class: 'box' },
-          running.length === 0
-            ? h('p', { class: 'pad muted' }, t('ui.client.no_jobs'))
-            : h(
-                'ul',
-                { class: 'lines' },
-                running.map((j) =>
+      group(
+        'jobs',
+        { title: t('ui.client.jobs') },
+        running.length === 0
+          ? h('p', { class: 'pad muted' }, t('ui.client.no_jobs'))
+          : h(
+              'ul',
+              { class: 'lines' },
+              running.map((j) =>
+                h(
+                  'li',
+                  { class: 'line', 'data-key': j.name },
+                  h('strong', {}, j.name),
                   h(
-                    'li',
-                    { class: 'line', 'data-key': j.name },
-                    h('strong', {}, j.name),
-                    h(
-                      'span',
-                      { class: 'muted' },
-                      t('ui.machine.running_for', { duration: since(j.started) }),
-                    ),
+                    'span',
+                    { class: 'muted' },
+                    t('ui.machine.running_for', { duration: since(j.started) }),
                   ),
                 ),
               ),
-        ),
+            ),
       ),
-      h(
-        'section',
-        { class: 'section', 'data-key': 'disconnect' },
-        h('h2', {}, t('ui.client.disconnect')),
-        h('p', { class: 'muted' }, t('ui.client.disconnect_body')),
-        errorNotice(action.error),
+      group(
+        'disconnect',
+        { title: t('ui.client.disconnect'), footer: [errorNotice(action.error)] },
         h(
           'div',
-          {},
+          { class: 'line prose' },
+          h('span', {}, t('ui.client.disconnect_body')),
           button(
             t('ui.client.disconnect'),
             () => {
@@ -304,8 +297,6 @@ export function connectView(app: App): View {
   const unpaired = (): Child[] => {
     if (join.state === 'running') return [progress()];
     return [
-      // Connecting from a host gives the other host a way to its machines.
-      app.state.is_host && h('div', { 'data-key': 'dual' }, notice('warn', t('ui.warn.dual'))),
       failure(),
       join.state === 'error' &&
         h(

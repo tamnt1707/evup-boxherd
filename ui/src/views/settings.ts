@@ -3,7 +3,17 @@ import { h } from '../lib/dom';
 import { t } from '../lib/i18n';
 import type { Lang, Theme } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
-import { button, errorNotice, field, form, input, notice, segmented, select } from '../lib/widgets';
+import {
+  button,
+  errorNotice,
+  fieldRow,
+  group,
+  input,
+  row,
+  segmented,
+  select,
+  warning,
+} from '../lib/widgets';
 
 export function settingsView(app: App): View {
   const preferences = new Action(app);
@@ -56,44 +66,88 @@ export function settingsView(app: App): View {
     app.render();
   };
 
-  const copyable = (text: string) => [
-    h('pre', { class: 'command' }, text),
+  const copyButton = (text: string) =>
+    button(t(copied === text ? 'ui.app.copied' : 'ui.app.copy'), () => void copy(text));
+
+  // Something to paste elsewhere, in a row of its own.
+  const codeRow = (key: string, text: string) =>
     h(
       'div',
-      {},
-      button(t(copied === text ? 'ui.app.copied' : 'ui.app.copy'), () => void copy(text)),
-    ),
-  ];
-
-  const manual = (command: string) => [
-    h('p', { class: 'small', role: 'status' }, t('ui.settings.token_manual')),
-    ...copyable(command),
-  ];
-
-  const claudeDesktop = ({ config, file }: { config: string; file: string }) =>
-    h(
-      'section',
-      { class: 'section', 'data-key': 'mcp' },
-      h('h2', {}, t('ui.settings.mcp')),
-      h(
-        'div',
-        { class: 'box pad stack' },
-        h('p', {}, t('ui.settings.mcp_hint')),
-        h('p', { class: 'small muted' }, t('ui.settings.mcp_file', { file })),
-        ...copyable(config),
-        h('p', { class: 'small' }, t('ui.settings.mcp_restart')),
-      ),
+      { class: 'line code', 'data-key': key },
+      h('pre', { class: 'command' }, text),
+      copyButton(text),
     );
 
-  // The button, then what to do next. Keyed, so the form below is left alone.
-  const tokenGet = () =>
-    h(
-      'div',
-      { class: 'stack-sm', 'data-key': 'token-get' },
-      h('div', {}, button(t('ui.settings.token_get'), getToken, { disabled: terminal.busy })),
-      errorNotice(terminal.error),
-      launch?.opened && h('p', { class: 'small', role: 'status' }, t('ui.settings.token_opened')),
-      launch && !launch.opened && manual(launch.command),
+  const claudeDesktop = ({ config, file }: { config: string; file: string }) =>
+    group(
+      'mcp',
+      {
+        title: t('ui.settings.mcp'),
+        footer: [
+          h('p', {}, t('ui.settings.mcp_hint')),
+          h('p', {}, t('ui.settings.mcp_file', { file })),
+          h('p', {}, t('ui.settings.mcp_restart')),
+        ],
+      },
+      codeRow('mcp-config', config),
+    );
+
+  const claude = () =>
+    group(
+      'token',
+      {
+        title: t('ui.settings.claude'),
+        footer: [
+          h('p', {}, t('ui.settings.token_hint')),
+          h('p', {}, t('ui.settings.token_shared')),
+          errorNotice(secret.error),
+          errorNotice(terminal.error),
+        ],
+      },
+      row(
+        'token-state',
+        h('span', {}, t('ui.settings.token')),
+        h(
+          'span',
+          { class: app.state.has_token ? 'state on' : 'state' },
+          h('span', { class: 'dot', 'aria-hidden': 'true' }),
+          t(app.state.has_token ? 'ui.settings.token_stored' : 'ui.settings.token_none'),
+        ),
+        app.state.has_token &&
+          button(t('ui.settings.token_remove'), () => storeToken(''), {
+            class: 'danger',
+            disabled: secret.busy,
+          }),
+      ),
+      fieldRow(
+        'ui.settings.token_field',
+        'claude-token',
+        input(token, (v) => (token = v), {
+          type: 'password',
+          autocomplete: 'new-password',
+          required: true,
+        }),
+        { onsubmit: () => storeToken(token) },
+        h(
+          'button',
+          { type: 'submit', class: 'primary', disabled: secret.busy },
+          t('ui.settings.token_save'),
+        ),
+        saved && h('span', { role: 'status' }, t('ui.app.saved')),
+      ),
+      row(
+        'token-get',
+        h('span', {}, t('ui.settings.token_missing')),
+        button(t('ui.settings.token_get'), getToken, { disabled: terminal.busy }),
+      ),
+      // What to do next, under the button that asked for it.
+      launch &&
+        h(
+          'p',
+          { class: 'pad', role: 'status', 'data-key': 'token-next' },
+          t(launch.opened ? 'ui.settings.token_opened' : 'ui.settings.token_manual'),
+        ),
+      launch && !launch.opened && codeRow('token-command', launch.command),
     );
 
   const becomeHost = () =>
@@ -106,40 +160,52 @@ export function settingsView(app: App): View {
   // Only for a machine that is a client and nothing else: with no role yet, the
   // first screen offers the choice.
   const hostToo = () =>
-    h(
-      'section',
-      { class: 'section', 'data-key': 'host-too' },
-      h('h2', {}, t('ui.settings.host_too')),
+    group(
+      'host-too',
+      {
+        title: t('ui.settings.host_too'),
+        footer: [warning('dual', t('ui.warn.dual')), errorNotice(role.error)],
+      },
       h(
         'div',
-        { class: 'box pad stack' },
-        h('p', {}, t('ui.settings.host_too_body')),
-        notice('warn', t('ui.warn.dual')),
-        errorNotice(role.error),
-        h('div', {}, button(t('ui.settings.host_too'), becomeHost, { disabled: role.busy })),
+        { class: 'line prose' },
+        h('span', {}, t('ui.settings.host_too_body')),
+        button(t('ui.settings.host_too'), becomeHost, { disabled: role.busy }),
       ),
     );
 
   const themes: Theme[] = ['system', 'light', 'dark'];
 
-  const language = () => {
-    const control = select(
-      chosen.lang ?? app.state.lang,
-      [
-        ['', t('ui.settings.lang_system')],
-        ['en', t('ui.settings.lang_en')],
-        ['vi', t('ui.settings.lang_vi')],
-      ],
-      (v) => change({ lang: v as Lang | '' }),
-      { id: 'language' },
+  const appearance = () =>
+    group(
+      'appearance',
+      // Under the box, so that clearing it does not move the control in use.
+      { footer: [errorNotice(preferences.error)] },
+      row(
+        'language',
+        h('label', { for: 'language' }, t('ui.settings.language')),
+        select(
+          chosen.lang ?? app.state.lang,
+          [
+            ['', t('ui.settings.lang_system')],
+            ['en', t('ui.settings.lang_en')],
+            ['vi', t('ui.settings.lang_vi')],
+          ],
+          (v) => change({ lang: v as Lang | '' }),
+          { id: 'language' },
+        ),
+      ),
+      row(
+        'theme',
+        h('span', {}, t('ui.settings.theme')),
+        segmented(
+          t('ui.settings.theme'),
+          themes.map((theme) => [theme, t(`ui.settings.theme_${theme}`)]),
+          chosen.theme ?? app.state.theme,
+          (theme) => change({ theme }),
+        ),
+      ),
     );
-    return h(
-      'div',
-      { class: 'line' },
-      h('label', { for: 'language' }, t('ui.settings.language')),
-      control,
-    );
-  };
 
   return {
     render: () => [
@@ -147,71 +213,11 @@ export function settingsView(app: App): View {
         'div',
         { class: 'page stack' },
         h('h1', {}, t('ui.settings.title')),
-        errorNotice(preferences.error),
-        h(
-          'div',
-          { class: 'box' },
-          language(),
-          h(
-            'div',
-            { class: 'line' },
-            h('span', {}, t('ui.settings.theme')),
-            segmented(
-              t('ui.settings.theme'),
-              themes.map((theme) => [theme, t(`ui.settings.theme_${theme}`)]),
-              chosen.theme ?? app.state.theme,
-              (theme) => change({ theme }),
-            ),
-          ),
-        ),
+        appearance(),
         app.state.is_client && !app.state.is_host && hostToo(),
-        app.state.is_host &&
-          h(
-            'section',
-            { class: 'section', 'data-key': 'token' },
-            h('h2', {}, t('ui.settings.token')),
-            h(
-              'div',
-              { class: 'box pad stack' },
-              h('p', {}, t('ui.settings.token_hint')),
-              h('p', { class: 'small muted' }, t('ui.settings.token_shared')),
-              notice(
-                app.state.has_token ? 'ok' : 'info',
-                t(app.state.has_token ? 'ui.settings.token_stored' : 'ui.settings.token_none'),
-              ),
-              errorNotice(secret.error),
-              tokenGet(),
-              form(
-                () => storeToken(token),
-                field(
-                  'ui.settings.token_field',
-                  'claude-token',
-                  input(token, (v) => (token = v), {
-                    type: 'password',
-                    autocomplete: 'new-password',
-                    required: true,
-                  }),
-                ),
-                h(
-                  'div',
-                  { class: 'row' },
-                  h(
-                    'button',
-                    { type: 'submit', class: 'primary', disabled: secret.busy },
-                    t('ui.settings.token_save'),
-                  ),
-                  app.state.has_token &&
-                    button(t('ui.settings.token_remove'), () => storeToken(''), {
-                      class: 'danger',
-                      disabled: secret.busy,
-                    }),
-                  saved && h('span', { role: 'status' }, t('ui.app.saved')),
-                ),
-              ),
-            ),
-          ),
+        app.state.is_host && claude(),
         app.state.mcp && claudeDesktop(app.state.mcp),
-        h('p', { class: 'small muted' }, t('ui.settings.about', { version: app.state.version })),
+        h('p', { class: 'version' }, t('ui.settings.about', { version: app.state.version })),
       ),
     ],
   };

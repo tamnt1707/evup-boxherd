@@ -238,19 +238,65 @@ export const textarea = (value: string, oninput: (value: string) => void, props:
     oninput: (e: Event) => oninput((e.target as HTMLTextAreaElement).value),
   });
 
+const submit = (onsubmit: () => void) => (e: Event) => {
+  e.preventDefault();
+  onsubmit();
+};
+
 export function form(onsubmit: () => void, ...children: Child[]): HTMLElement {
+  return h('form', { class: 'stack', onsubmit: submit(onsubmit) }, ...children);
+}
+
+/**
+ * One box of rows, as in macOS System Settings: a title above it, and below it
+ * the text that explains it. With onsubmit the box is a form.
+ */
+export function group(
+  key: string,
+  { title, footer = [], onsubmit }: { title?: string; footer?: Child[]; onsubmit?: () => void },
+  ...rows: Child[]
+): HTMLElement {
   return h(
-    'form',
-    {
-      class: 'stack',
-      onsubmit: (e: Event) => {
-        e.preventDefault();
-        onsubmit();
-      },
-    },
-    ...children,
+    'section',
+    { class: 'section', 'data-key': key },
+    title !== undefined && h('h2', {}, title),
+    onsubmit
+      ? h('form', { class: 'box', onsubmit: submit(onsubmit) }, ...rows)
+      : h('div', { class: 'box' }, ...rows),
+    footer.some(Boolean) && h('div', { class: 'footer' }, ...footer),
   );
 }
+
+/** A row of a group: what it is on the left, what to do with it on the right. */
+export const row = (key: string, label: Child, ...control: Child[]): HTMLElement =>
+  h('div', { class: 'line', 'data-key': key }, label, h('div', { class: 'control' }, ...control));
+
+/** A row whose control takes the room the label leaves: a field. */
+export function fieldRow(
+  label: UiKey,
+  id: string,
+  control: HTMLElement,
+  { hint, onsubmit }: { hint?: string; onsubmit?: () => void } = {},
+  ...after: Child[]
+): HTMLElement {
+  control.id = id;
+  if (hint) control.setAttribute('aria-describedby', hint);
+  return h(
+    onsubmit ? 'form' : 'div',
+    { class: 'line', 'data-key': id, onsubmit: onsubmit && submit(onsubmit) },
+    h('label', { for: id }, t(label)),
+    h('div', { class: 'control grow' }, control, ...after),
+  );
+}
+
+/** A warning beside its icon, outside any box of its own. */
+export const warning = (key: string, text: string): HTMLElement =>
+  h(
+    'p',
+    { class: 'warning', role: 'status', 'data-key': key },
+    icon('attention'),
+    h('span', {}, text),
+  );
 
 export function dialog(title: string, onclose: () => void, ...children: Child[]): HTMLElement {
   return h(
