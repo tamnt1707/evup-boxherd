@@ -1,12 +1,13 @@
 import { get, takeToken, toApiError } from './lib/api';
 import { setUpWindow } from './lib/chrome';
+import { watchCounts } from './lib/counts';
 import { h, morph } from './lib/dom';
 import { following } from './lib/follow';
 import { errorText, setCatalog, t, type UiKey } from './lib/i18n';
 import { closeMenu, syncMenu } from './lib/menu';
 import { applyReveal } from './lib/reveal';
 import { guardRoute, navPages, parseRoute, section, type Page, type Route } from './lib/router';
-import type { ApiError, AppState, JobRef, Lang, Machines, Roles } from './lib/types';
+import type { ApiError, AppState, Lang, Roles } from './lib/types';
 import type { App, View } from './lib/view';
 import { button, notice, spinner } from './lib/widgets';
 import { connectView } from './views/connect';
@@ -274,18 +275,6 @@ function open(): void {
   void poll(++generation);
 }
 
-/** Counts for the sidebar, on a screen that does not load these lists. */
-async function countAll(): Promise<void> {
-  if (!state?.is_host || !['connect', 'settings'].includes(shownSection)) return;
-  const { machines } = await get<Machines>('/api/machines');
-  const { jobs } = await get<{ jobs: JobRef[] }>('/api/jobs');
-  app.tally({
-    machines: machines.length,
-    running: jobs.filter((j) => j.state === 'running').length,
-  });
-  render();
-}
-
 async function start(): Promise<void> {
   problem = undefined;
   try {
@@ -298,7 +287,7 @@ async function start(): Promise<void> {
     open();
     void findable.watch();
     void updates.watch();
-    await countAll();
+    watchCounts(app, () => shownSection);
   } catch (error) {
     problem = toApiError(error);
     fail(problem);
