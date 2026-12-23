@@ -6,35 +6,67 @@ hold both roles. All control goes from the host to a client over SSH, on your
 [Tailscale](https://tailscale.com) network, or on your local network when the
 machine was added there. The client opens no control port.
 
-[Bắt đầu nhanh bằng tiếng Việt](#bắt-đầu-nhanh)
+[Latest release](https://github.com/tamnt1707/evup-boxherd/releases/latest) ·
+[Tiếng Việt](#cài-đặt)
 
 ## Install
 
-On every machine, the command line without the app (macOS or Linux, `arm64` or
-`amd64`):
+**Mac app** (macOS 13 or later, Apple silicon or Intel):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tamnt1707/evup-boxherd/main/scripts/get-app.sh | sh
+```
+
+**Command line only** (macOS or Linux, `arm64` or `amd64`):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tamnt1707/evup-boxherd/main/scripts/get.sh | sh
 ```
 
-This works once the repository is public and has a release; until then, build
-from source. The [script](scripts/get.sh) takes the latest release, checks it
-against its `SHA256SUMS` and installs `boxherd` in `/usr/local/bin` if you can
-write there, else in `~/.local/bin`. It never uses `sudo`. `BOXHERD_VERSION`
-picks a release and `BOXHERD_BIN_DIR` another directory; set them on the `sh`
-side of the pipe, as in `… | BOXHERD_VERSION=1.0.0 sh`.
-
-From source (needs Go 1.27+, Node and pnpm to build):
+**From source** (Go 1.27+, Node and pnpm; the app also needs the Xcode command
+line tools):
 
 ```sh
-scripts/install.sh  # builds the UI and the program, copies boxherd to ~/.local/bin
+git clone https://github.com/tamnt1707/evup-boxherd.git && cd evup-boxherd
+make install      # the command, in ~/.local/bin
+make app-install  # the Mac app, in ~/Applications
 ```
 
-`make install` does the same. Build with `make build`, not `go build` alone: the
-web UI has to be built first (`make ui`) to be embedded in the binary.
+**The app is not signed with a Developer ID and not notarized.** The command
+above downloads it without the quarantine flag, so it opens directly. A `.dmg`
+downloaded in a browser is blocked the first time: open Boxherd once, dismiss the
+warning, then choose **Open Anyway** in **System Settings → Privacy & Security**.
 
-`make dist` cross-compiles for `darwin` and `linux`, `arm64` and `amd64`, into
-`dist/`. To install a prebuilt binary: `scripts/install.sh dist/boxherd-linux-amd64`.
+Both [scripts](scripts) check the download against the release's `SHA256SUMS`
+and never use `sudo`. The app goes to `/Applications` if you can write there,
+else to `~/Applications`; quit Boxherd before updating it. The command goes to
+`/usr/local/bin`, else `~/.local/bin`. `BOXHERD_VERSION` picks a release,
+`BOXHERD_APP_DIR` and `BOXHERD_BIN_DIR` another directory; set them on the `sh`
+side of the pipe, as in `… | BOXHERD_VERSION=0.1.0 sh`.
+
+### Cài đặt
+
+[Bản phát hành mới nhất](https://github.com/tamnt1707/evup-boxherd/releases/latest)
+
+Ứng dụng Mac (macOS 13 trở lên, chip Apple hoặc Intel):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tamnt1707/evup-boxherd/main/scripts/get-app.sh | sh
+```
+
+Chỉ dòng lệnh (macOS hoặc Linux):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tamnt1707/evup-boxherd/main/scripts/get.sh | sh
+```
+
+Từ mã nguồn (cần Go, Node, pnpm; ứng dụng cần thêm Xcode command line tools):
+`make install` cho lệnh, `make app-install` cho ứng dụng.
+
+**Ứng dụng chưa được ký bằng Developer ID và chưa notarize.** Lệnh cài ở trên
+tải về không bị gắn cờ cách ly nên mở được ngay. File `.dmg` tải bằng trình
+duyệt sẽ bị chặn lần đầu: mở Boxherd một lần, đóng cảnh báo, rồi chọn **Open
+Anyway** trong **System Settings → Privacy & Security**.
 
 Tailscale, signed in to the same network on both sides, is recommended. Without
 it, a machine can be added and used over the local network (see
@@ -200,21 +232,17 @@ assistant does with it.
 ## Mac app
 
 The web UI in a window of its own, with an icon in the Dock. It needs macOS 13
-or later and the Xcode command line tools to build.
+or later; see [Install](#install). Building it needs the Xcode command line
+tools.
 
 ```sh
 make app          # bin/Boxherd.app
 make app-install  # copy it to ~/Applications
-make dmg          # dist/Boxherd-<version>-<arch>.dmg
+make dmg          # dist/Boxherd-<version>-<arch>.dmg; APP_ARCH=amd64 or arm64
 ```
 
-To install from the `.dmg`, open it and drag **Boxherd** onto **Applications**.
-The image holds a build for the architecture it was made on (`arm64` for Apple
-silicon, `amd64` for Intel).
-
-The app has no Developer ID signature, so a Mac that downloaded it blocks it the
-first time. Open Boxherd once, dismiss the warning, then go to **System Settings
-→ Privacy & Security** and choose **Open Anyway**.
+To install from a `.dmg`, open it and drag **Boxherd** onto **Applications**.
+A release has one for Apple silicon (`arm64`) and one for Intel (`amd64`).
 
 - The app uses your real `~/.boxherd`, the same as the `boxherd` command.
 - **Settings → Command line** puts `boxherd` at `/usr/local/bin/boxherd`, as a
@@ -301,8 +329,14 @@ make test-docker  # go test -race on Linux
 make lint-docker  # golangci-lint on Linux
 ```
 
-GitHub Actions only builds and releases (push a `v*` tag to publish the binaries
-and the `.dmg`), so run `make check` and `make e2e` before pushing.
+GitHub Actions only builds and releases (push a `v*` tag to publish the binaries,
+both `.dmg` files and `SHA256SUMS`), so run `make check` and `make e2e` before
+pushing.
+
+Build with `make build`, not `go build` alone: the web UI has to be built first
+(`make ui`) to be embedded in the binary. `make dist` cross-compiles for `darwin`
+and `linux`, `arm64` and `amd64`, into `dist/`; to install a prebuilt binary,
+`scripts/install.sh dist/boxherd-linux-amd64`.
 
 Tests use temporary home directories and set `BOXHERD_NO_SERVICE=1`, so they
 never touch your `~/.ssh`, `~/.boxherd` or service manager.
@@ -332,18 +366,10 @@ Boxherd quản lý nhiều máy macOS/Linux của bạn từ một **máy chủ*
 cho Claude Code trên các **máy khách**. Nên cài Tailscale trên cả hai máy; không
 có thì vẫn dùng được trong cùng mạng nội bộ.
 
-Cài lệnh `boxherd` trên mỗi máy, không cần ứng dụng (chỉ dùng được khi kho mã đã
-công khai và đã có bản phát hành):
+Cài đặt ở [đầu trang](#cài-đặt). Trên máy Mac đã có ứng dụng, lệnh `boxherd` lấy
+ở **Cài đặt → Dòng lệnh**.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/tamnt1707/evup-boxherd/main/scripts/get.sh | sh
-```
-
-Nếu chưa, cài từ mã nguồn bằng `make install` (cần Go, Node và pnpm). Trên máy
-Mac đã có ứng dụng, dùng **Cài đặt → Dòng lệnh**.
-
-```sh
-
 boxherd init                        # trên máy chủ
 boxherd invite                      # in ra lệnh: boxherd join bh1.…
 
