@@ -444,6 +444,117 @@ main.split > .notice {
   background: var(--muted);
 }
 
+/* A row with a menu: right-click opens it, so it never selects text. */
+.menu-row {
+  position: relative;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.menu-row > .item {
+  padding-right: 2rem;
+}
+
+.menu-row > .more {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  transform: translateY(-50%);
+  width: 1.5rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  opacity: 0;
+}
+
+.menu-row:hover > .more,
+.menu-row:focus-within > .more,
+.menu-row > .more[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.menu-row > .more:hover {
+  background: var(--selection);
+}
+
+.menu-row > .item[aria-current] + .more {
+  color: var(--primary-foreground);
+}
+
+@media (hover: none) {
+  .menu-row > .more {
+    opacity: 1;
+  }
+}
+
+.menu {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  max-width: calc(100vw - 0.5rem);
+  max-height: calc(100vh - 0.5rem);
+  overflow: auto;
+  padding: 0.3125rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.5rem;
+  background: var(--card);
+  box-shadow: 0 0.5rem 1.5rem var(--shadow);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.menu [role='group'] {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu button {
+  position: relative;
+  flex: none;
+  justify-content: flex-start;
+  padding: 0.125rem 0.75rem 0.125rem 1.375rem;
+  border: 0;
+  border-radius: 0.3125rem;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
+.menu button:focus {
+  outline: none;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.menu button[aria-disabled='true'] {
+  background: transparent;
+  color: var(--muted-foreground);
+  opacity: 0.55;
+}
+
+.menu button[aria-checked='true']::before {
+  content: '✓';
+  position: absolute;
+  left: 0.4375rem;
+}
+
+.menu [role='separator'] {
+  height: 1px;
+  margin: 0.3125rem 0.625rem;
+  background: var(--border);
+}
+
+.menu-title {
+  padding: 0.25rem 0.75rem 0.125rem 1.375rem;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
 /* The selected row is filled with the accent, so everything on it turns white. */
 .item[aria-current] {
   background: var(--primary);

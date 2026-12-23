@@ -7,6 +7,7 @@ import type { Events, Job, Turn } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
 import {
   button,
+  confirmDialog,
   errorNotice,
   field,
   form,
@@ -16,13 +17,20 @@ import {
   textarea,
 } from '../lib/widgets';
 
-export function jobView(app: App, name: string): View {
+/** A conversation, with what the menu of its row can ask of it. */
+export interface JobView extends View {
+  /** Asks before the job is stopped. */
+  askStop(): void;
+}
+
+export function jobView(app: App, name: string): JobView {
   let data: Job | undefined;
   let loadError: Action['error'];
   const log = { turn: 0, offset: 0, lines: [] as unknown[] };
   const reply = new Action(app);
   const stop = new Action(app);
   let prompt = '';
+  let confirming = false;
   const path = `/api/jobs/${segment(name)}`;
 
   const load = async () => {
@@ -41,6 +49,17 @@ export function jobView(app: App, name: string): View {
       }
     }
   };
+
+  const confirm = (asking: boolean) => {
+    confirming = asking;
+    app.render();
+  };
+
+  const halt = () =>
+    void stop.run(async () => {
+      await post(`${path}/stop`);
+      await load();
+    });
 
   const activity = () => {
     const found = steps(log.lines).slice(-40);
@@ -150,15 +169,10 @@ export function jobView(app: App, name: string): View {
         h(
           'div',
           { 'data-key': 'stop' },
-          button(
-            t(stop.busy ? 'ui.job.stopping' : 'ui.job.stop'),
-            () =>
-              void stop.run(async () => {
-                await post(`${path}/stop`);
-                await load();
-              }),
-            { class: 'danger', disabled: stop.busy },
-          ),
+          button(t(stop.busy ? 'ui.job.stopping' : 'ui.job.stop'), halt, {
+            class: 'danger',
+            disabled: stop.busy,
+          }),
         ),
       h(
         'section',
@@ -196,6 +210,7 @@ export function jobView(app: App, name: string): View {
   };
 
   return {
+    askStop: () => confirm(true),
     render: () => [
       h(
         'div',
@@ -204,6 +219,17 @@ export function jobView(app: App, name: string): View {
         errorNotice(loadError),
         data ? conversation(data) : loadError ? null : spinner(),
       ),
+      confirming &&
+        confirmDialog(
+          t('ui.job.stop_confirm', { name }),
+          t('ui.job.stop_body'),
+          t('ui.job.stop'),
+          () => {
+            confirm(false);
+            halt();
+          },
+          () => confirm(false),
+        ),
     ],
     poll: async () => {
       try {

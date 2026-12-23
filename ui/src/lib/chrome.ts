@@ -11,7 +11,7 @@ const MARK = 'BoxherdApp';
 /** The height of the title bar with inset traffic lights, in CSS pixels. */
 const STRIP = 52;
 
-const CONTROLS = 'a, button, input, select, textarea, label, summary, dialog';
+const CONTROLS = 'a, button, input, select, textarea, label, summary, dialog, [role="menu"]';
 
 type Send = (message: string) => void;
 

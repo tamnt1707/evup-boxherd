@@ -61,6 +61,10 @@ export function summary(machines: Machines): string {
 export const needsSetup = (machine: Machine): boolean =>
   machine.status === 'attention' && (machine.problem ?? '') in PROBLEMS;
 
+/** Whether a job can be run there now. */
+export const canRunJob = (machine: Machine): boolean =>
+  !needsSetup(machine) && machine.status !== 'offline' && !machine.pending_removal;
+
 /** The one figure a list row shows, chosen by the status. */
 export function rowFigure(machine: Machine, checked: boolean): string {
   const look = machineLook(machine, checked);

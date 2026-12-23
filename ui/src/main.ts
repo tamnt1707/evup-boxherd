@@ -2,6 +2,8 @@ import { get, takeToken, toApiError } from './lib/api';
 import { setUpWindow } from './lib/chrome';
 import { h, morph } from './lib/dom';
 import { errorText, setCatalog, t, type UiKey } from './lib/i18n';
+import { closeMenu, syncMenu } from './lib/menu';
+import { applyReveal } from './lib/reveal';
 import { guardRoute, navPages, parseRoute, section, type Page, type Route } from './lib/router';
 import type { ApiError, AppState, JobRef, Lang, Machines, Roles } from './lib/types';
 import type { App, View } from './lib/view';
@@ -216,6 +218,10 @@ function render(): void {
     dialog.showModal();
   }
   if (dialogs.length === 0 && wasOpen) opener?.focus();
+  // A dialog takes over; a menu under it could not be used.
+  if (dialogs.length > 0) closeMenu();
+  else syncMenu();
+  applyReveal(root);
 }
 
 const isExpired = (): boolean => expired;

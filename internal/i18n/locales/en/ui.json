@@ -325,5 +325,12 @@
   "ui.request.approved": "Approved. Waiting for the machine to confirm the code and connect…",
   "ui.request.joined": "{name} has joined.",
   "ui.request.gone": "The machine stopped waiting. Nothing was added.",
-  "ui.request.done": "Done"
+  "ui.request.done": "Done",
+  "ui.menu.actions": "Actions for {name}",
+  "ui.menu.open": "Open",
+  "ui.menu.rename": "Rename",
+  "ui.menu.copy_name": "Copy name",
+  "ui.menu.new_job_here": "New job on this machine",
+  "ui.job.stop_confirm": "Stop {name}?",
+  "ui.job.stop_body": "Claude stops working on this turn. What it already changed stays."
 }

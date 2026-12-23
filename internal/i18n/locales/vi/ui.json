@@ -325,5 +325,12 @@
   "ui.request.approved": "Đã chấp nhận. Đang đợi máy đó xác nhận mã và kết nối…",
   "ui.request.joined": "{name} đã tham gia.",
   "ui.request.gone": "Máy đó không còn chờ nữa. Chưa thêm gì cả.",
-  "ui.request.done": "Xong"
+  "ui.request.done": "Xong",
+  "ui.menu.actions": "Thao tác với {name}",
+  "ui.menu.open": "Mở",
+  "ui.menu.rename": "Đổi tên",
+  "ui.menu.copy_name": "Sao chép tên",
+  "ui.menu.new_job_here": "Công việc mới trên máy này",
+  "ui.job.stop_confirm": "Dừng {name}?",
+  "ui.job.stop_body": "Claude sẽ ngừng lượt đang làm. Những gì đã thay đổi vẫn giữ nguyên."
 }

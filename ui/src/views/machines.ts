@@ -1,9 +1,11 @@
 import { get, post, segment } from '../lib/api';
 import { h } from '../lib/dom';
 import { t } from '../lib/i18n';
-import { rowFigure, rowNote, summary } from '../lib/machine';
+import { canRunJob, rowFigure, rowNote, summary } from '../lib/machine';
+import { copyName, menuButton, menuRow, type MenuEntry, type RowMenu } from '../lib/menu';
+import { inDetail, reveal } from '../lib/reveal';
 import { pick, type Route } from '../lib/router';
-import type { Machine, Machines } from '../lib/types';
+import type { AwakeMode, Machine, Machines } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
 import {
   button,
@@ -15,13 +17,13 @@ import {
   statusLabel,
 } from '../lib/widgets';
 import { AddMachine } from './addMachine';
-import { machineView } from './machine';
+import { machineView, type MachineView } from './machine';
 
 export function machinesView(app: App, name?: string): View {
   let data: Machines | undefined;
   let wanted = name;
   let shown: string | undefined;
-  let detail: View | undefined;
+  let detail: MachineView | undefined;
   const action = new Action(app);
   const add = new AddMachine(app);
 
@@ -34,11 +36,90 @@ export function machinesView(app: App, name?: string): View {
     detail = next === undefined ? undefined : machineView(app, next);
   };
 
+  /** Opens the machine, then does there what its own screen would. */
+  const onDetail = (alias: string, then?: (opened: MachineView) => void) => {
+    app.navigate(`#/machines/${segment(alias)}`);
+    wanted = alias;
+    sync();
+    if (detail) then?.(detail);
+    app.render();
+  };
+
+  const entries = (m: Machine): MenuEntry[] => {
+    const { alias } = m;
+    const offline = m.status === 'offline';
+    const unusable = offline || m.pending_removal;
+    const awake = (mode: AwakeMode) => ({
+      label: t(`ui.awake.${mode}`),
+      checked: (m.report?.awake ?? 'jobs') === mode,
+      disabled: unusable,
+      run: () => {
+        if ((m.report?.awake ?? 'jobs') === mode) return;
+        reveal(inDetail(alias, '[data-key="settings"]'), { focus: false });
+        onDetail(alias, (d) => d.setAwake(mode));
+      },
+    });
+    /** Focuses a control of the machine's screen. */
+    const edit = (label: string, control: string) => ({
+      label,
+      disabled: unusable,
+      run: () => {
+        reveal(inDetail(alias, control));
+        onDetail(alias);
+      },
+    });
+    return [
+      { label: t('ui.menu.open'), run: () => onDetail(alias) },
+      {
+        label: t('ui.machine.run_job'),
+        disabled: !canRunJob(m),
+        run: () => app.navigate(`#/jobs?to=${segment(alias)}`),
+      },
+      edit(t('ui.project.add'), '#project-name'),
+      edit(t('ui.menu.rename'), '#alias'),
+      {
+        label: t('ui.claude.setup'),
+        disabled: unusable,
+        run: () => {
+          reveal(inDetail(alias, '[data-key="claude"]'), { focus: false });
+          onDetail(alias, (d) => d.setUp());
+        },
+      },
+      { group: t('ui.awake.label'), items: [awake('off'), awake('jobs'), awake('always')] },
+      { label: t('ui.menu.copy_name'), run: () => copyName(alias) },
+      'separator',
+      {
+        label: t('ui.remove.title'),
+        danger: true,
+        disabled: m.pending_removal,
+        run: () => onDetail(alias, (d) => d.ask('remove')),
+      },
+      ...(unusable
+        ? [
+            {
+              label: t('ui.remove.forget'),
+              danger: true,
+              run: () => onDetail(alias, (d) => d.ask('forget')),
+            },
+          ]
+        : []),
+    ];
+  };
+
+  const rowMenu = (m: Machine): RowMenu => ({
+    key: `machine:${m.alias}`,
+    name: m.alias,
+    // The newest state of the machine, not the one the row was drawn with.
+    entries: () => entries(data?.machines.find((now) => now.alias === m.alias) ?? m),
+    changed: () => app.render(),
+  });
+
   const row = (m: Machine, checked: boolean) => {
+    const menu = rowMenu(m);
     const look = machineLook(m, checked);
     return h(
       'li',
-      { 'data-key': m.alias },
+      { 'data-key': m.alias, ...menuRow(menu) },
       h(
         'a',
         {
@@ -51,6 +132,7 @@ export function machinesView(app: App, name?: string): View {
         h('span', { class: 'figure' }, rowFigure(m, checked)),
         h('span', { class: 'note' }, rowNote(m)),
       ),
+      menuButton(menu),
     );
   };
 

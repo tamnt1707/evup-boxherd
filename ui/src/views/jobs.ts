@@ -2,6 +2,9 @@ import { get, post, segment } from '../lib/api';
 import { h } from '../lib/dom';
 import { ago } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
+import { canRunJob } from '../lib/machine';
+import { copyName, menuButton, menuRow, type MenuEntry, type RowMenu } from '../lib/menu';
+import { inDetail, reveal } from '../lib/reveal';
 import { pick, type Route } from '../lib/router';
 import type { JobRef, Machine, Machines, Started } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
@@ -18,7 +21,7 @@ import {
   spinner,
   textarea,
 } from '../lib/widgets';
-import { jobView } from './job';
+import { jobView, type JobView } from './job';
 
 /** Everything a job can be sent to: machines, their projects and tags. */
 export function targets(machines: Machine[]): [string, string][] {
@@ -41,7 +44,7 @@ export function jobsView(app: App, route: Route): View {
   let outcome: Started | undefined;
   let wanted: string | undefined;
   let shown: string | undefined;
-  let detail: View | undefined;
+  let detail: JobView | undefined;
   // The new-job form was asked for.
   let composing = false;
   // There was no job to show, so the form is shown. It stays when one appears,
@@ -182,10 +185,61 @@ export function jobsView(app: App, route: Route): View {
         ),
     );
 
-  const row = (j: JobRef) =>
-    h(
+  /** Opens the job, then does there what its own screen would. */
+  const onDetail = (name: string, then?: (opened: JobView) => void) => {
+    app.navigate(`#/jobs/${segment(name)}`);
+    apply({ page: 'job', name });
+    if (detail) then?.(detail);
+    app.render();
+  };
+
+  const entries = (j: JobRef): MenuEntry[] => {
+    const running = j.state === 'running';
+    const machine = machines.find((m) => m.alias === j.machine);
+    // A reply has to reach the machine; the conversation's own button knows too.
+    const unreachable = !machine || machine.status === 'offline' || machine.pending_removal;
+    return [
+      { label: t('ui.menu.open'), run: () => onDetail(j.name) },
+      {
+        label: t('ui.job.reply'),
+        disabled: running || unreachable,
+        run: () => {
+          reveal(inDetail(j.name, '#reply'));
+          onDetail(j.name);
+        },
+      },
+      {
+        label: t('ui.job.stop'),
+        danger: true,
+        disabled: !running,
+        run: () => onDetail(j.name, (d) => d.askStop()),
+      },
+      {
+        label: t('ui.menu.new_job_here'),
+        disabled: !machine || !canRunJob(machine),
+        run: () => {
+          draft.target = j.machine;
+          reveal('#prompt');
+          open();
+        },
+      },
+      { label: t('ui.menu.copy_name'), run: () => copyName(j.name) },
+    ];
+  };
+
+  const rowMenu = (j: JobRef): RowMenu => ({
+    key: `job:${j.name}`,
+    name: j.name,
+    // The newest state of the job, not the one the row was drawn with.
+    entries: () => entries(jobs?.find((now) => now.name === j.name) ?? j),
+    changed: () => app.render(),
+  });
+
+  const row = (j: JobRef) => {
+    const menu = rowMenu(j);
+    return h(
       'li',
-      { 'data-key': j.name },
+      { 'data-key': j.name, ...menuRow(menu) },
       h(
         'a',
         {
@@ -200,7 +254,9 @@ export function jobsView(app: App, route: Route): View {
         h('span', { class: 'note' }, j.prompt),
         h('span', { class: 'note' }, j.project ? `${j.machine}:${j.project}` : j.machine),
       ),
+      menuButton(menu),
     );
+  };
 
   const list = (all: JobRef[]) =>
     all.length === 0

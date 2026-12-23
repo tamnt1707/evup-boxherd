@@ -12,7 +12,16 @@ export type Props = Record<string, string | number | boolean | Handler | null | 
 
 const SVG = 'http://www.w3.org/2000/svg';
 const SVG_TAGS = new Set(['svg', 'path', 'rect', 'circle', 'polyline', 'title']);
-const HANDLERS = ['onclick', 'oninput', 'onchange', 'onsubmit', 'onclose', 'oncancel'] as const;
+const HANDLERS = [
+  'onclick',
+  'oninput',
+  'onchange',
+  'onsubmit',
+  'onclose',
+  'oncancel',
+  'oncontextmenu',
+  'onkeydown',
+] as const;
 
 type Controlled = HTMLInputElement & { controlled?: { value?: string; checked?: boolean } };
 

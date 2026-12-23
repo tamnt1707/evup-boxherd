@@ -2,7 +2,7 @@ import { del, get, patch, post, put, segment } from '../lib/api';
 import { h, type Child } from '../lib/dom';
 import { since } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
-import { currentJob, hardware, measurements, needsSetup, problemText } from '../lib/machine';
+import { canRunJob, currentJob, hardware, measurements, problemText } from '../lib/machine';
 import type { AwakeMode, JobRef, Machine, Machines, Operation, Project } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
 import {
@@ -32,7 +32,15 @@ export const splitList = (text: string, separator: RegExp): string[] =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-export function machineView(app: App, name: string): View {
+/** The detail of a machine, with what the menu of its row can ask of it. */
+export interface MachineView extends View {
+  setUp(): void;
+  setAwake(mode: AwakeMode): void;
+  /** Asks before the machine is removed or forgotten. */
+  ask(what: 'remove' | 'forget'): void;
+}
+
+export function machineView(app: App, name: string): MachineView {
   let data: Machines | undefined;
   let jobs: JobRef[] = [];
   let draft: Draft | undefined;
@@ -416,8 +424,7 @@ export function machineView(app: App, name: string): View {
   /** The one thing to do next with this machine. */
   const headAction = (m: Machine) => {
     // Setting up has its own button, beside the choice of login it goes with.
-    if (needsSetup(m) || m.status === 'offline' || m.pending_removal)
-      return button(t('ui.machine.run_job'), () => undefined, { disabled: true });
+    if (!canRunJob(m)) return button(t('ui.machine.run_job'), () => undefined, { disabled: true });
     return h(
       'a',
       { class: 'button', href: `#/jobs?to=${segment(m.alias)}` },
@@ -456,6 +463,11 @@ export function machineView(app: App, name: string): View {
   ];
 
   return {
+    setUp: () => {
+      if (!settingUp()) setUp();
+    },
+    setAwake,
+    ask: show,
     render: () => {
       const machine = data?.machines.find((m) => m.alias === name);
       return [
