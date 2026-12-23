@@ -5,7 +5,8 @@ import type { ApiError, AwakeMode, JobState, Machine, Metrics } from './types';
 
 export type Look = 'ready' | 'working' | 'attention' | 'offline' | 'checking' | 'removing';
 
-const ICONS: Record<Look | JobState, string> = {
+const ICONS: Record<Look | JobState | 'refresh', string> = {
+  refresh: 'M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3',
   ready: 'M3 8.5l3.2 3.2L13 5',
   done: 'M3 8.5l3.2 3.2L13 5',
   working: 'M5 3.5l8 4.5-8 4.5z',
@@ -45,6 +46,16 @@ export function machineLook(machine: Machine, checked: boolean): Look {
   return machine.status;
 }
 
+/** A status icon in a list, with its name for assistive technology. */
+export function mark(look: Look | JobState, label: string): HTMLElement {
+  return h(
+    'span',
+    { class: `mark ${look}`, title: label },
+    icon(look, 14),
+    h('span', { class: 'sr' }, label),
+  );
+}
+
 export const statusChip = (machine: Machine, checked: boolean): HTMLElement => {
   const look = machineLook(machine, checked);
   return chip(look, t(`ui.status.${look}`));
@@ -70,12 +81,21 @@ export function button(label: Child, onclick: () => void, props: Props = {}): HT
   return h('button', { type: 'button', onclick, ...props }, label);
 }
 
+/** A button that only shows an icon, named for everyone by its label. */
+export const iconButton = (
+  name: keyof typeof ICONS,
+  label: string,
+  onclick: () => void,
+  props: Props = {},
+): HTMLElement =>
+  button(icon(name), onclick, { class: 'icon', title: label, 'aria-label': label, ...props });
+
 export function meter(label: string, value: number, text: string): HTMLElement {
   const level = value >= 95 ? 'full' : value >= 85 ? 'high' : '';
   return h(
     'div',
-    { class: 'stack-xs' },
-    h('div', { class: 'meter-head' }, h('span', { class: 'muted' }, label), h('span', {}, text)),
+    { class: 'meter-row' },
+    h('span', {}, label),
     h(
       'svg',
       {
@@ -91,6 +111,7 @@ export function meter(label: string, value: number, text: string): HTMLElement {
       },
       h('rect', { class: level, x: 0, y: 0, width: value.toFixed(1), height: 8 }),
     ),
+    h('span', { class: 'meter-value' }, text),
   );
 }
 
@@ -99,7 +120,7 @@ export function meters(m: Metrics): HTMLElement {
     t('ui.metric.of', { used: bytes(used), total: bytes(total) });
   return h(
     'div',
-    { class: 'stack-sm' },
+    { class: 'lines' },
     meter(t('ui.metric.cpu'), m.cpu_percent, `${number(m.cpu_percent)}%`),
     meter(
       t('ui.metric.memory'),
@@ -174,6 +195,26 @@ export function awakeSelect(
     modes.map((m) => [m, t(`ui.awake.${m}`)]),
     (v) => onchange(v as AwakeMode),
     props,
+  );
+}
+
+/** Keep awake as three buttons side by side. */
+export function awakeGroup(
+  mode: AwakeMode,
+  onchange: (mode: AwakeMode) => void,
+  disabled: boolean,
+): HTMLElement {
+  const modes: AwakeMode[] = ['off', 'jobs', 'always'];
+  return h(
+    'div',
+    { class: 'seg', role: 'group', 'aria-label': t('ui.awake.label') },
+    modes.map((m) =>
+      button(t(`ui.awake.${m}`), () => m !== mode && onchange(m), {
+        'aria-pressed': m === mode ? 'true' : 'false',
+        'data-key': m,
+        disabled,
+      }),
+    ),
   );
 }
 

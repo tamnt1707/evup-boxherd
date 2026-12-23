@@ -125,12 +125,21 @@ export function jobView(app: App, name: string): View {
     const state = job.job?.state ?? job.ref.state;
     const running = state === 'running';
     return [
-      h('div', { class: 'row between' }, h('h1', {}, job.ref.name), jobChip(state)),
       h(
-        'p',
-        { class: 'muted' },
-        t('ui.job.on', { machine: job.ref.machine }),
-        job.job?.dir && h('span', { class: 'mono' }, ` · ${job.job.dir}`),
+        'header',
+        { class: 'head' },
+        h(
+          'div',
+          { class: 'grow' },
+          h('h1', {}, job.ref.name),
+          h(
+            'p',
+            { class: 'muted small' },
+            t('ui.job.on', { machine: job.ref.machine }),
+            job.job?.dir && h('span', { class: 'mono' }, ` · ${job.job.dir}`),
+          ),
+        ),
+        jobChip(state),
       ),
       job.error && notice('warn', t('ui.job.stale', { reason: errorText(job.error) })),
       job.job
@@ -153,7 +162,7 @@ export function jobView(app: App, name: string): View {
         ),
       h(
         'section',
-        { class: 'card stack', 'data-key': 'reply' },
+        { class: 'box pad', 'data-key': 'reply' },
         form(
           () =>
             void reply.run(async () => {
@@ -190,8 +199,8 @@ export function jobView(app: App, name: string): View {
     render: () => [
       h(
         'div',
-        { class: 'stack narrow' },
-        h('a', { href: '#/jobs' }, `← ${t('ui.job.back')}`),
+        { class: 'stack detail' },
+        h('a', { class: 'back', href: '#/jobs' }, `← ${t('ui.job.back')}`),
         errorNotice(loadError),
         data ? conversation(data) : loadError ? null : spinner(),
       ),

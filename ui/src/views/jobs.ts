@@ -2,6 +2,7 @@ import { get, post, segment } from '../lib/api';
 import { h } from '../lib/dom';
 import { ago } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
+import { pick, type Route } from '../lib/router';
 import type { JobRef, Machine, Machines, Started } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
 import {
@@ -9,13 +10,15 @@ import {
   errorNotice,
   field,
   form,
+  iconButton,
   input,
-  jobChip,
+  mark,
   notice,
   select,
   spinner,
   textarea,
 } from '../lib/widgets';
+import { jobView } from './job';
 
 /** Everything a job can be sent to: machines, their projects and tags. */
 export function targets(machines: Machine[]): [string, string][] {
@@ -32,12 +35,55 @@ export function targets(machines: Machine[]): [string, string][] {
   return out;
 }
 
-export function jobsView(app: App): View {
+export function jobsView(app: App, route: Route): View {
   let jobs: JobRef[] | undefined;
   let machines: Machine[] = [];
   let outcome: Started | undefined;
+  let wanted: string | undefined;
+  let shown: string | undefined;
+  let detail: View | undefined;
+  // The new-job form was asked for.
+  let composing = false;
+  // There was no job to show, so the form is shown. It stays when one appears,
+  // rather than replacing what is being typed.
+  let blank = false;
   const draft = { target: '', prompt: '', name: '', worktree: false };
   const start = new Action(app);
+
+  /** Opens the detail of the job that is selected now. */
+  const sync = () => {
+    if (jobs?.length === 0 && wanted === undefined) blank = true;
+    const next = pick(jobs?.map((j) => j.name) ?? [], wanted, shown);
+    if (next === shown) return;
+    detail?.dispose?.();
+    shown = next;
+    detail = next === undefined ? undefined : jobView(app, next);
+  };
+
+  const apply = (to: Route) => {
+    wanted = to.page === 'job' ? to.name : undefined;
+    composing = to.page === 'jobs' && to.to !== undefined;
+    if (to.page === 'jobs' && to.to !== undefined) draft.target = to.to;
+    blank = false;
+    if (wanted === undefined) {
+      detail?.dispose?.();
+      detail = shown = undefined;
+    }
+    sync();
+  };
+
+  const open = () => {
+    composing = true;
+    app.render();
+  };
+
+  /** Back to the conversation, also when the address does not change. */
+  const close = () => {
+    composing = blank = false;
+    app.render();
+  };
+
+  const formShown = () => composing || blank;
 
   const submit = () =>
     void start.run(async () => {
@@ -47,17 +93,23 @@ export function jobsView(app: App): View {
         name: draft.name.trim(),
       });
       draft.prompt = draft.name = '';
+      composing = false;
       const only = result.started[0];
       if (result.started.length === 1 && result.failed.length === 0 && only)
         app.navigate(`#/jobs/${segment(only)}`);
-      else outcome = result;
+      else {
+        // Stay on the form: it says what started and what did not.
+        composing = true;
+        outcome = result;
+      }
     });
 
   const newJob = () =>
     h(
       'section',
-      { class: 'card stack' },
-      h('h2', {}, t('ui.jobs.new')),
+      { class: 'stack detail', 'data-key': 'new' },
+      h('a', { class: 'back', href: '#/jobs', onclick: close }, `← ${t('ui.job.back')}`),
+      h('header', { class: 'head' }, h('h1', {}, t('ui.jobs.new'))),
       machines.length === 0
         ? h(
             'p',
@@ -130,56 +182,81 @@ export function jobsView(app: App): View {
         ),
     );
 
-  const list = (all: JobRef[]) =>
+  const row = (j: JobRef) =>
     h(
-      'section',
-      { class: 'card stack' },
-      h('h2', {}, t('ui.jobs.list')),
-      all.length === 0
-        ? h('p', { class: 'muted' }, t('ui.jobs.empty'))
-        : h(
-            'ul',
-            { class: 'list' },
-            all.map((j) =>
-              h(
-                'li',
-                { class: 'stack-xs', 'data-key': j.name },
-                h(
-                  'div',
-                  { class: 'row between' },
-                  h('a', { href: `#/jobs/${segment(j.name)}` }, h('strong', {}, j.name)),
-                  jobChip(j.state),
-                ),
-                h('p', { class: 'clamp' }, j.prompt),
-                h(
-                  'p',
-                  { class: 'small muted' },
-                  `${j.project ? `${j.machine}:${j.project}` : j.machine} · `,
-                  t('ui.jobs.updated', { when: ago(j.updated) }),
-                ),
-              ),
-            ),
-          ),
+      'li',
+      { 'data-key': j.name },
+      h(
+        'a',
+        {
+          class: 'item',
+          href: `#/jobs/${segment(j.name)}`,
+          'aria-current': !formShown() && j.name === shown ? 'true' : false,
+          onclick: close,
+        },
+        mark(j.state, t(`ui.state.${j.state}`)),
+        h('strong', {}, j.name),
+        h('span', { class: 'figure' }, ago(j.updated)),
+        h('span', { class: 'note' }, j.prompt),
+        h('span', { class: 'note' }, j.project ? `${j.machine}:${j.project}` : j.machine),
+      ),
     );
+
+  const list = (all: JobRef[]) =>
+    all.length === 0
+      ? h(
+          'div',
+          { class: 'empty stack', 'data-key': 'empty' },
+          h('p', { class: 'muted' }, t('ui.jobs.empty')),
+          button(t('ui.jobs.new'), open, { class: 'primary' }),
+        )
+      : h('ul', { class: 'items', 'data-key': 'items' }, all.map(row));
+
+  apply(route);
 
   return {
     render: () => [
       h(
         'div',
-        { class: 'stack' },
+        { class: wanted !== undefined || composing ? 'panes open' : 'panes' },
+        h(
+          'section',
+          { class: 'pane-list', 'aria-label': t('ui.jobs.list') },
+          h(
+            'header',
+            { class: 'head' },
+            h('h1', { class: 'grow' }, t('ui.jobs.title')),
+            iconButton(
+              'refresh',
+              t('ui.machines.refresh'),
+              () => void post('/api/machines/refresh'),
+            ),
+            button(`+ ${t('ui.jobs.new_short')}`, open, {
+              class: 'primary',
+              'aria-label': t('ui.jobs.new'),
+            }),
+          ),
+          jobs ? list(jobs) : spinner(),
+        ),
         h(
           'div',
-          { class: 'row between' },
-          h('h1', {}, t('ui.jobs.title')),
-          button(t('ui.machines.refresh'), () => void post('/api/machines/refresh')),
+          { class: 'pane-detail', 'data-key': formShown() ? 'new' : `detail ${shown ?? ''}` },
+          jobs && formShown() ? newJob() : detail?.render(),
         ),
-        jobs ? h('div', { class: 'columns' }, newJob(), list(jobs)) : spinner(),
       ),
     ],
     poll: async () => {
       machines = (await get<Machines>('/api/machines')).machines;
       jobs = (await get<{ jobs: JobRef[] }>('/api/jobs')).jobs;
-      return 3000;
+      app.tally({
+        machines: machines.length,
+        running: jobs.filter((j) => j.state === 'running').length,
+      });
+      sync();
+      if (formShown()) return 3000;
+      return Math.min(3000, (await detail?.poll?.()) ?? 3000);
     },
+    select: apply,
+    dispose: () => detail?.dispose?.(),
   };
 }

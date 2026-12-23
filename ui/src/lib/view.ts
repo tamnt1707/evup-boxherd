@@ -1,5 +1,6 @@
 import { toApiError } from './api';
 import type { Child } from './dom';
+import type { Route } from './router';
 import type { ApiError, AppState } from './types';
 
 /** What a screen can ask of the application. */
@@ -9,6 +10,8 @@ export interface App {
   /** Reads the app state again, for example after the role changed. */
   reload(): Promise<void>;
   navigate(hash: string): void;
+  /** Keeps the counts shown in the sidebar up to date. */
+  tally(counts: { machines?: number; running?: number }): void;
   /** Reports an error that affects the whole app, such as an expired session. */
   fail(error: ApiError): void;
 }
@@ -18,6 +21,8 @@ export interface View {
   /** Loads or refreshes the data. Returns the delay until the next call, in ms. */
   poll?(): Promise<number>;
   dispose?(): void;
+  /** Moves to another route of the same screen, keeping what was loaded. */
+  select?(route: Route): void;
 }
 
 /** Tracks one user action: whether it runs and how it failed. */

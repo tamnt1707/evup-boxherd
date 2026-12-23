@@ -1,14 +1,12 @@
 import { get, takeToken, toApiError } from './lib/api';
 import { h, morph } from './lib/dom';
 import { errorText, setCatalog, t, type UiKey } from './lib/i18n';
-import { guardRoute, parseRoute, type Route } from './lib/router';
-import type { ApiError, AppState, Lang } from './lib/types';
+import { guardRoute, parseRoute, section, type Route } from './lib/router';
+import type { ApiError, AppState, JobRef, Lang, Machines } from './lib/types';
 import type { App, View } from './lib/view';
 import { button, notice, spinner } from './lib/widgets';
 import { connectView } from './views/connect';
-import { jobView } from './views/job';
 import { jobsView } from './views/jobs';
-import { machineView } from './views/machine';
 import { machinesView } from './views/machines';
 import { settingsView } from './views/settings';
 import { welcomeView } from './views/welcome';
@@ -18,10 +16,12 @@ const root = document.querySelector<HTMLElement>('#app') ?? document.body;
 let state: AppState | undefined;
 let route: Route = { page: 'welcome' };
 let view: View | undefined;
+let shownSection = '';
 let generation = 0;
 let timer: number | undefined;
 let expired = false;
 let problem: ApiError | undefined;
+const counts: { machines?: number; running?: number } = {};
 
 async function loadCatalog(lang: Lang): Promise<void> {
   setCatalog(lang, await get<Record<string, string>>(`/api/i18n/${lang}`));
@@ -52,6 +52,9 @@ const app: App = {
   navigate: (hash) => {
     location.hash = hash;
   },
+  tally: (found) => {
+    Object.assign(counts, found);
+  },
   fail,
 };
 
@@ -62,11 +65,10 @@ function create(r: Route): View {
     case 'machines':
       return machinesView(app);
     case 'machine':
-      return machineView(app, r.name);
+      return machinesView(app, r.name);
     case 'jobs':
-      return jobsView(app);
     case 'job':
-      return jobView(app, r.name);
+      return jobsView(app, r);
     case 'connect':
       return connectView(app);
     case 'settings':
@@ -102,11 +104,27 @@ function navigation(): HTMLElement {
             'data-key': page,
           },
           t(label),
+          badge(page),
         ),
       ),
     ),
     role !== '' && h('p', { class: 'host' }, thisMachine(role)),
   );
+}
+
+function badge(page: string): HTMLElement | false {
+  if (page === 'machines' && counts.machines !== undefined)
+    return h('span', {}, String(counts.machines));
+  if (page === 'jobs' && counts.running) {
+    const label = t('ui.nav.running', { count: counts.running });
+    return h(
+      'span',
+      { title: label },
+      h('span', { 'aria-hidden': 'true' }, String(counts.running)),
+      h('span', { class: 'sr' }, label),
+    );
+  }
+  return false;
 }
 
 /** The E of EvUp, with its bar in the brand color. */
@@ -148,9 +166,15 @@ function page(): Node[] {
         error ? [error, button(t('ui.app.retry'), () => void start())] : spinner(),
       ),
     ];
+  const screen = section(route);
   const content = h(
     'main',
-    { id: 'main', tabindex: -1, 'data-key': route.page + ('name' in route ? route.name : '') },
+    {
+      id: 'main',
+      tabindex: -1,
+      class: screen === 'machines' || screen === 'jobs' ? 'split' : false,
+      'data-key': screen,
+    },
     error,
     view.render(),
   );
@@ -209,12 +233,28 @@ function open(): void {
   const wanted = parseRoute(location.hash);
   route = guardRoute(wanted, state.role);
   if (route.page !== wanted.page) history.replaceState(null, '', `#/${route.page}`);
-  view?.dispose?.();
-  view = create(route);
+  if (view?.select && shownSection === section(route)) view.select(route);
+  else {
+    view?.dispose?.();
+    view = create(route);
+  }
+  shownSection = section(route);
   problem = undefined;
   document.title = t('ui.app.name');
   render();
   void poll(++generation);
+}
+
+/** Counts for the sidebar, on a screen that does not load these lists. */
+async function countAll(): Promise<void> {
+  if (state?.role !== 'host' || shownSection !== 'settings') return;
+  const { machines } = await get<Machines>('/api/machines');
+  const { jobs } = await get<{ jobs: JobRef[] }>('/api/jobs');
+  app.tally({
+    machines: machines.length,
+    running: jobs.filter((j) => j.state === 'running').length,
+  });
+  render();
 }
 
 async function start(): Promise<void> {
@@ -224,7 +264,10 @@ async function start(): Promise<void> {
     await loadCatalog(document.documentElement.lang === 'vi' ? 'vi' : 'en');
     render();
     await reload();
+    // A new session starts its screens again.
+    shownSection = '';
     open();
+    await countAll();
   } catch (error) {
     problem = toApiError(error);
     fail(problem);

@@ -2,11 +2,11 @@ import { del, get, patch, post, put, segment } from '../lib/api';
 import { h, type Child } from '../lib/dom';
 import { since } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
-import { currentJob, lastSeen, measurements, osName, problemText } from '../lib/machine';
+import { currentJob, hardware, measurements, needsSetup, problemText } from '../lib/machine';
 import type { AwakeMode, JobRef, Machine, Machines, Operation, Project } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
 import {
-  awakeSelect,
+  awakeGroup,
   button,
   confirmDialog,
   errorNotice,
@@ -65,15 +65,26 @@ export function machineView(app: App, name: string): View {
   const projects = (m: Machine) =>
     h(
       'section',
-      { class: 'card stack' },
+      { class: 'section', 'data-key': 'projects' },
       h('h2', {}, t('ui.project.title')),
-      m.projects.length === 0
-        ? h('p', { class: 'muted' }, t('ui.project.empty'))
-        : h(
-            'ul',
-            { class: 'list' },
-            m.projects.map((p) => projectRow(m, p)),
-          ),
+      h(
+        'div',
+        { class: 'box' },
+        m.projects.length === 0
+          ? h('p', { class: 'pad muted' }, t('ui.project.empty'))
+          : h(
+              'ul',
+              { class: 'lines' },
+              m.projects.map((p) => projectRow(m, p)),
+            ),
+        h('details', { class: 'pad' }, h('summary', {}, t('ui.project.add')), addProject(m)),
+      ),
+    );
+
+  const addProject = (m: Machine) =>
+    h(
+      'div',
+      { class: 'stack' },
       errorNotice(actions.project.error),
       form(
         () =>
@@ -120,10 +131,10 @@ export function machineView(app: App, name: string): View {
   const projectRow = (m: Machine, p: Project) =>
     h(
       'li',
-      { class: 'row between', 'data-key': p.name },
+      { class: 'line', 'data-key': p.name },
       h(
         'div',
-        {},
+        { class: 'grow' },
         h('strong', {}, `${m.alias}:${p.name}`),
         h('p', { class: 'mono muted' }, p.path),
         h(
@@ -163,68 +174,82 @@ export function machineView(app: App, name: string): View {
     return notice('ok', t('ui.claude.done', { version: operation.result?.version ?? '' }));
   };
 
+  const settingUp = () => actions.setup.busy || operation?.state === 'running';
+
+  const setUp = () =>
+    void actions.setup.run(async () => {
+      operation = await post<Operation>(`${path}/setup`, {
+        use_token: useToken && app.state.has_token,
+      });
+    });
+
   const claude = (m: Machine) => {
     const report = m.report;
-    const running = actions.setup.busy || operation?.state === 'running';
     const hasToken = app.state.has_token;
+    const line = (label: string, value: string) =>
+      h('div', { class: 'line' }, h('span', {}, label), h('span', { class: 'muted' }, value));
     return h(
       'section',
-      { class: 'card stack' },
+      { class: 'section', 'data-key': 'claude' },
       h('h2', {}, t('ui.claude.title')),
       h(
-        'dl',
-        { class: 'facts' },
-        h('dt', {}, t('ui.claude.version')),
-        h(
-          'dd',
-          {},
+        'div',
+        { class: 'box' },
+        line(
+          t('ui.claude.version'),
           report ? report.claude_version || t('ui.claude.missing') : t('ui.claude.unknown'),
         ),
-        h('dt', {}, t('ui.claude.login')),
-        h(
-          'dd',
-          {},
+        line(
+          t('ui.claude.login'),
           report
             ? t(report.logged_in ? 'ui.claude.logged_in' : 'ui.claude.logged_out')
             : t('ui.claude.unknown'),
         ),
-      ),
-      h(
-        'fieldset',
-        { class: 'stack-sm' },
-        h('legend', {}, t('ui.claude.login')),
-        radio(useToken && hasToken, t('ui.claude.use_token'), () => (useToken = true), !hasToken),
-        !hasToken &&
-          h(
-            'p',
-            { class: 'small muted' },
-            `${t('ui.claude.no_token')} `,
-            h('a', { href: '#/settings' }, t('ui.claude.add_token')),
-          ),
-        radio(!(useToken && hasToken), t('ui.claude.keep_login'), () => (useToken = false), false),
-      ),
-      !(useToken && hasToken) &&
         h(
           'div',
-          { class: 'stack-sm', 'data-key': 'login-command' },
-          h('p', { class: 'small muted' }, t('ui.claude.login_command')),
-          h('code', { class: 'mono' }, `boxherd setup ${m.alias} --login`),
-        ),
-      h('p', { class: 'small muted' }, t('ui.claude.setup_hint')),
-      errorNotice(actions.setup.error),
-      setupStatus(),
-      h(
-        'div',
-        {},
-        button(
-          t('ui.claude.setup'),
-          () =>
-            void actions.setup.run(async () => {
-              operation = await post<Operation>(`${path}/setup`, {
-                use_token: useToken && hasToken,
-              });
+          { class: 'pad stack-sm' },
+          h(
+            'fieldset',
+            { class: 'stack-sm' },
+            h('legend', {}, t('ui.claude.login')),
+            radio(
+              useToken && hasToken,
+              t('ui.claude.use_token'),
+              () => (useToken = true),
+              !hasToken,
+            ),
+            !hasToken &&
+              h(
+                'p',
+                { class: 'small muted' },
+                `${t('ui.claude.no_token')} `,
+                h('a', { href: '#/settings' }, t('ui.claude.add_token')),
+              ),
+            radio(
+              !(useToken && hasToken),
+              t('ui.claude.keep_login'),
+              () => (useToken = false),
+              false,
+            ),
+          ),
+          !(useToken && hasToken) &&
+            h(
+              'div',
+              { class: 'stack-sm', 'data-key': 'login-command' },
+              h('p', { class: 'small muted' }, t('ui.claude.login_command')),
+              h('code', { class: 'mono' }, `boxherd setup ${m.alias} --login`),
+            ),
+          h('p', { class: 'small muted' }, t('ui.claude.setup_hint')),
+          errorNotice(actions.setup.error),
+          setupStatus(),
+          h(
+            'div',
+            { 'data-key': 'setup' },
+            button(t('ui.claude.setup'), setUp, {
+              class: 'primary',
+              disabled: settingUp() || m.status === 'offline',
             }),
-          { class: 'primary', disabled: running || m.status === 'offline' },
+          ),
         ),
       ),
     );
@@ -233,44 +258,48 @@ export function machineView(app: App, name: string): View {
   const edit = (d: Draft) =>
     h(
       'section',
-      { class: 'card stack' },
+      { class: 'section', 'data-key': 'edit' },
       h('h2', {}, t('ui.edit.title')),
-      errorNotice(actions.edit.error),
-      form(
-        () => {
-          saved = false;
-          void actions.edit.run(async () => {
-            const result = await patch<{ alias: string }>(path, {
-              alias: d.alias.trim(),
-              description: d.description,
-              tags: splitList(d.tags, /[,\s]+/),
+      h(
+        'div',
+        { class: 'box pad stack' },
+        errorNotice(actions.edit.error),
+        form(
+          () => {
+            saved = false;
+            void actions.edit.run(async () => {
+              const result = await patch<{ alias: string }>(path, {
+                alias: d.alias.trim(),
+                description: d.description,
+                tags: splitList(d.tags, /[,\s]+/),
+              });
+              saved = true;
+              if (result.alias !== name) app.navigate(`#/machines/${segment(result.alias)}`);
+              else await load();
             });
-            saved = true;
-            if (result.alias !== name) app.navigate(`#/machines/${segment(result.alias)}`);
-            else await load();
-          });
-        },
-        field(
-          'ui.edit.alias',
-          'alias',
-          input(d.alias, (v) => (d.alias = v), { required: true }),
-          'ui.edit.alias_hint',
-        ),
-        field(
-          'ui.edit.description',
-          'description',
-          input(d.description, (v) => (d.description = v), { spellcheck: 'true' }),
-        ),
-        field(
-          'ui.edit.tags',
-          'tags',
-          input(d.tags, (v) => (d.tags = v)),
-        ),
-        h(
-          'div',
-          { class: 'row' },
-          h('button', { type: 'submit', disabled: actions.edit.busy }, t('ui.app.save')),
-          saved && h('span', { role: 'status' }, t('ui.app.saved')),
+          },
+          field(
+            'ui.edit.alias',
+            'alias',
+            input(d.alias, (v) => (d.alias = v), { required: true }),
+            'ui.edit.alias_hint',
+          ),
+          field(
+            'ui.edit.description',
+            'description',
+            input(d.description, (v) => (d.description = v), { spellcheck: 'true' }),
+          ),
+          field(
+            'ui.edit.tags',
+            'tags',
+            input(d.tags, (v) => (d.tags = v)),
+          ),
+          h(
+            'div',
+            { class: 'row' },
+            h('button', { type: 'submit', disabled: actions.edit.busy }, t('ui.app.save')),
+            saved && h('span', { role: 'status' }, t('ui.app.saved')),
+          ),
         ),
       ),
     );
@@ -279,22 +308,26 @@ export function machineView(app: App, name: string): View {
     const mine = jobs.filter((j) => j.machine === name).slice(0, 6);
     return h(
       'section',
-      { class: 'card stack' },
+      { class: 'section', 'data-key': 'recent' },
       h('h2', {}, t('ui.jobs.recent')),
-      mine.length === 0
-        ? h('p', { class: 'muted' }, t('ui.jobs.empty'))
-        : h(
-            'ul',
-            { class: 'list' },
-            mine.map((j) =>
-              h(
-                'li',
-                { class: 'row between', 'data-key': j.name },
-                h('a', { href: `#/jobs/${segment(j.name)}` }, j.name),
-                jobChip(j.state),
+      h(
+        'div',
+        { class: 'box' },
+        mine.length === 0
+          ? h('p', { class: 'pad muted' }, t('ui.jobs.empty'))
+          : h(
+              'ul',
+              { class: 'lines' },
+              mine.map((j) =>
+                h(
+                  'li',
+                  { class: 'line', 'data-key': j.name },
+                  h('a', { href: `#/jobs/${segment(j.name)}` }, j.name),
+                  jobChip(j.state),
+                ),
               ),
             ),
-          ),
+      ),
     );
   };
 
@@ -310,9 +343,9 @@ export function machineView(app: App, name: string): View {
   const removal = (m: Machine) =>
     h(
       'section',
-      { class: 'card stack' },
+      { class: 'section', 'data-key': 'remove' },
       h('h2', {}, t('ui.remove.title')),
-      h('p', {}, t('ui.remove.body')),
+      h('p', { class: 'muted' }, t('ui.remove.body')),
       errorNotice(actions.remove.error),
       h(
         'div',
@@ -333,58 +366,93 @@ export function machineView(app: App, name: string): View {
     app.render();
   };
 
-  const page = (m: Machine, checked: boolean): Child[] => [
-    h('div', { class: 'row between' }, h('h1', {}, m.alias), statusChip(m, checked)),
-    m.pending_removal && notice('warn', t('ui.detail.pending')),
+  const setAwake = (mode: AwakeMode) => {
+    chosen = mode;
+    void actions.awake.run(async () => {
+      try {
+        await put(`${path}/awake`, { mode });
+        await load();
+      } finally {
+        chosen = undefined;
+      }
+    });
+  };
+
+  const machineSettings = (m: Machine) =>
     h(
-      'div',
-      { class: 'columns' },
+      'section',
+      { class: 'section', 'data-key': 'settings' },
+      h('h2', {}, t('ui.settings.title')),
       h(
-        'section',
-        { class: 'card stack' },
-        h('h2', {}, t('ui.detail.system')),
-        h(
-          'p',
-          { class: 'muted' },
-          [osName(m.os), m.arch].join(' · '),
-          m.description && ` — ${m.description}`,
-        ),
-        checked && problemText(m),
-        measurements(m),
-        currentJob(m),
-        h('p', { class: 'small muted' }, lastSeen(m)),
-        h('p', { class: 'small muted' }, t('ui.detail.ssh_hint', { name: m.alias })),
+        'div',
+        { class: 'box' },
         h(
           'div',
-          { class: 'row' },
-          h('label', { for: 'awake' }, t('ui.awake.label')),
-          awakeSelect(
+          { class: 'line' },
+          h('span', {}, t('ui.awake.label')),
+          awakeGroup(
             chosen ?? m.report?.awake ?? 'jobs',
-            (mode) => {
-              chosen = mode;
-              void actions.awake.run(async () => {
-                try {
-                  await put(`${path}/awake`, { mode });
-                  await load();
-                } finally {
-                  chosen = undefined;
-                }
-              });
-            },
-            { id: 'awake', disabled: actions.awake.busy || m.status === 'offline' },
+            setAwake,
+            actions.awake.busy || m.status === 'offline',
           ),
         ),
-        errorNotice(actions.awake.error),
-        m.report?.awake_error &&
-          notice('warn', t('ui.awake.refused', { detail: m.report.awake_error })),
-        h('p', { class: 'small muted' }, t('ui.awake.limits')),
+        h(
+          'div',
+          { class: 'line' },
+          h('span', {}, t('ui.detail.terminal')),
+          h('code', { class: 'mono' }, `ssh ${m.alias}`),
+        ),
+        h(
+          'div',
+          { class: 'pad stack-sm' },
+          errorNotice(actions.awake.error),
+          m.report?.awake_error &&
+            notice('warn', t('ui.awake.refused', { detail: m.report.awake_error })),
+          h('p', { class: 'small muted' }, t('ui.awake.limits')),
+        ),
       ),
-      claude(m),
-      projects(m),
-      recentJobs(),
-      draft && edit(draft),
-      removal(m),
+    );
+
+  /** The one thing to do next with this machine. */
+  const headAction = (m: Machine) => {
+    if (needsSetup(m)) return button(t('ui.claude.setup'), setUp, { disabled: settingUp() });
+    if (m.status === 'offline' || m.pending_removal)
+      return button(t('ui.machine.run_job'), () => undefined, { disabled: true });
+    return h(
+      'a',
+      { class: 'button', href: `#/jobs?to=${segment(m.alias)}` },
+      t('ui.machine.run_job'),
+    );
+  };
+
+  const page = (m: Machine, checked: boolean): Child[] => [
+    h(
+      'header',
+      { class: 'head' },
+      h(
+        'div',
+        { class: 'grow' },
+        h('h1', {}, m.alias),
+        h('p', { class: 'muted small' }, `${hardware(m)} · `, statusChip(m, checked)),
+        (m.description || m.tags.length > 0) &&
+          h(
+            'p',
+            { class: 'muted small' },
+            [m.description, ...m.tags.map((tag) => `@${tag}`)].filter(Boolean).join(' · '),
+          ),
+      ),
+      headAction(m),
     ),
+    m.pending_removal && notice('warn', t('ui.detail.pending')),
+    checked && problemText(m),
+    measurements(m),
+    currentJob(m),
+    claude(m),
+    projects(m),
+    machineSettings(m),
+    recentJobs(),
+    draft && edit(draft),
+    removal(m),
   ];
 
   return {
@@ -393,8 +461,8 @@ export function machineView(app: App, name: string): View {
       return [
         h(
           'div',
-          { class: 'stack' },
-          h('a', { href: '#/machines' }, `← ${t('ui.detail.back')}`),
+          { class: 'stack detail' },
+          h('a', { class: 'back', href: '#/machines' }, `← ${t('ui.detail.back')}`),
           !data
             ? spinner()
             : machine
@@ -420,6 +488,7 @@ export function machineView(app: App, name: string): View {
     poll: async () => {
       await load();
       jobs = (await get<{ jobs: JobRef[] }>('/api/jobs')).jobs;
+      app.tally({ running: jobs.filter((j) => j.state === 'running').length });
       if (operation?.state === 'running') {
         operation = await get<Operation>(`/api/operations/${operation.id}`);
         return 1500;

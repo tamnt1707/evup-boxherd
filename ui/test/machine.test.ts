@@ -37,6 +37,7 @@ async function open(hasToken: boolean) {
   const app = {
     state: { has_token: hasToken },
     render: () => undefined,
+    tally: () => undefined,
     fail: () => undefined,
     navigate: () => undefined,
     reload: () => Promise.resolve(),

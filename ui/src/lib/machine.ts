@@ -1,8 +1,8 @@
 import { h, type Child } from './dom';
-import { ago, duration, number, since } from './format';
-import { errorText, t } from './i18n';
+import { ago, bytes, duration, number, since } from './format';
+import { errorText, t, type UiKey } from './i18n';
 import type { Machine, Machines } from './types';
-import { meters, sparkline } from './widgets';
+import { machineLook, meters, sparkline } from './widgets';
 
 export interface Totals {
   total: number;
@@ -42,10 +42,72 @@ export function totals({ machines, checked }: Machines): Totals {
 
 export const osName = (os: string): string => ({ darwin: 'macOS', linux: 'Linux' })[os] ?? os;
 
-/** Why a machine needs attention, or that it cannot be reached. Never guesses why. */
+/** "3 online · 1 needs attention" */
+export function summary(machines: Machines): string {
+  if (machines.machines.length === 0) return '';
+  if (!machines.checked) return t('ui.machines.checking');
+  const { online, attention } = totals(machines);
+  const parts = [t('ui.summary.online', { count: online })];
+  if (attention > 0)
+    parts.push(
+      t(attention === 1 ? 'ui.summary.attention_one' : 'ui.summary.attention_many', {
+        count: attention,
+      }),
+    );
+  return parts.join(' · ');
+}
+
+const PROBLEMS: Record<string, UiKey> = {
+  claude_missing: 'ui.problem.claude_missing',
+  claude_old: 'ui.problem.claude_old',
+  claude_failing: 'ui.problem.claude_failing',
+  logged_out: 'ui.problem.logged_out',
+};
+
+/** Whether setting up Claude Code is what a machine needs. */
+export const needsSetup = (machine: Machine): boolean =>
+  machine.status === 'attention' && (machine.problem ?? '') in PROBLEMS;
+
+/** The one figure a list row shows, chosen by the status. */
+export function rowFigure(machine: Machine, checked: boolean): string {
+  const look = machineLook(machine, checked);
+  switch (look) {
+    case 'checking':
+      return '';
+    case 'removing':
+      return t('ui.status.removing');
+    case 'offline':
+      return machine.last_seen ? ago(machine.last_seen) : t('ui.machine.never_seen');
+    case 'attention':
+      return t(PROBLEMS[machine.problem ?? ''] ?? 'ui.status.attention');
+    default: {
+      const cpu = machine.report?.metrics?.cpu_percent;
+      return cpu === undefined ? t(`ui.status.${look}`) : `${t('ui.metric.cpu')} ${number(cpu)}%`;
+    }
+  }
+}
+
+const running = (machine: Machine) =>
+  machine.status === 'offline' ? [] : (machine.report?.running ?? []);
+
+export const system = (machine: Machine): string => [osName(machine.os), machine.arch].join(' · ');
+
+/** "Linux · amd64 · 64 GB" */
+export function hardware(machine: Machine): string {
+  const memory = memoryBytes(machine);
+  return memory > 0 ? `${system(machine)} · ${bytes(memory)}` : system(machine);
+}
+
+/** The second line of a list row: what runs there, else what the machine is. */
+export function rowNote(machine: Machine, now = Date.now()): string {
+  const [job] = running(machine);
+  if (job)
+    return `${job.name} · ${t('ui.machine.running_for', { duration: since(job.started, now) })}`;
+  return machine.description || system(machine);
+}
+
+/** Why a machine needs attention. Never guesses why. */
 export function problemText(machine: Machine): Child {
-  if (machine.status === 'offline')
-    return h('p', { class: 'small muted' }, t('ui.machine.offline_note'));
   if (machine.status !== 'attention' || !machine.problem) return null;
   return h(
     'p',
@@ -60,63 +122,88 @@ export function lastSeen(machine: Machine): string {
   return t('ui.machine.last_seen', { when: ago(machine.last_seen) });
 }
 
-/** Live numbers. Nothing is shown for a machine that cannot be reached. */
+/** Live numbers, or why there are none. */
 export function measurements(machine: Machine): Child {
+  const seen = h('p', { class: 'small muted' }, lastSeen(machine));
   if (machine.status === 'offline')
-    return h('p', { class: 'small muted' }, t('ui.metric.last_known'));
+    return h(
+      'div',
+      { class: 'box pad', 'data-key': 'unreachable' },
+      h('p', {}, t('ui.machine.offline_note')),
+      seen,
+      h('p', { class: 'small muted' }, t('ui.metric.last_known')),
+    );
   const metrics = machine.report?.metrics;
-  if (!metrics) return h('p', { class: 'small muted' }, t('ui.metric.unavailable'));
+  if (!metrics)
+    return h(
+      'div',
+      { class: 'box pad', 'data-key': 'unmeasured' },
+      h('p', { class: 'muted' }, t('ui.metric.unavailable')),
+      seen,
+    );
   const spark = sparkline(machine.history.map((s) => s.cpu_percent));
   return h(
     'div',
-    { class: 'stack-sm' },
+    { class: 'box', 'data-key': 'measured' },
     meters(metrics),
     h(
       'div',
-      { class: 'row between small' },
+      { class: 'pad' },
       h(
-        'span',
-        { class: 'muted' },
-        `${t('ui.metric.latency')}: `,
-        machine.latency_ms === undefined
-          ? '—'
-          : t('ui.metric.ms', { value: number(machine.latency_ms) }),
-      ),
-      spark &&
+        'div',
+        { class: 'row between small' },
         h(
           'span',
-          { class: 'row' },
-          h('span', { class: 'muted' }, t('ui.metric.history_short')),
-          spark,
+          {},
+          h('span', { class: 'muted' }, `${t('ui.metric.latency')}: `),
+          machine.latency_ms === undefined
+            ? '—'
+            : t('ui.metric.ms', { value: number(machine.latency_ms) }),
         ),
-    ),
-    h(
-      'p',
-      { class: 'small muted' },
-      t('ui.metric.cpus', { count: metrics.cpus }),
-      ' · ',
-      t('ui.metric.load', { load: number(metrics.load1, 1) }),
-      ' · ',
-      t('ui.metric.uptime', { duration: duration(metrics.uptime_seconds) }),
+        spark &&
+          h(
+            'span',
+            { class: 'row' },
+            h('span', { class: 'muted' }, t('ui.metric.history_short')),
+            spark,
+          ),
+      ),
+      h(
+        'p',
+        { class: 'small muted' },
+        t('ui.metric.cpus', { count: metrics.cpus }),
+        ' · ',
+        t('ui.metric.load', { load: number(metrics.load1, 1) }),
+        ' · ',
+        t('ui.metric.uptime', { duration: duration(metrics.uptime_seconds) }),
+      ),
+      seen,
     ),
   );
 }
 
 export function currentJob(machine: Machine): Child {
-  const running = machine.status === 'offline' ? [] : (machine.report?.running ?? []);
+  const jobs = running(machine);
   return (
-    running.length > 0 &&
+    jobs.length > 0 &&
     h(
       'div',
-      { class: 'stack-sm' },
-      running.map((job) =>
+      { class: 'box', 'data-key': 'current' },
+      jobs.map((job) =>
         h(
-          'p',
-          { class: 'small', 'data-key': job.name },
-          h('span', { class: 'muted' }, `${t('ui.machine.current_job')}: `),
-          h('a', { href: `#/jobs/${encodeURIComponent(job.name)}` }, job.name),
-          ' · ',
-          t('ui.machine.running_for', { duration: since(job.started) }),
+          'div',
+          { class: 'line', 'data-key': job.name },
+          h(
+            'span',
+            {},
+            h('span', { class: 'muted' }, `${t('ui.machine.current_job')}: `),
+            h('a', { href: `#/jobs/${encodeURIComponent(job.name)}` }, job.name),
+          ),
+          h(
+            'span',
+            { class: 'muted' },
+            t('ui.machine.running_for', { duration: since(job.started) }),
+          ),
         ),
       ),
     )
