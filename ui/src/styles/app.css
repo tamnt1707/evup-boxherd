@@ -1058,6 +1058,29 @@ dialog {
   width: min(36rem, calc(100vw - 2rem));
 }
 
+dialog .dialog-x {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted-foreground);
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+dialog .dialog-x:hover {
+  background: var(--muted);
+}
+
+dialog h2 {
+  padding-inline-end: 2rem;
+}
+
 /* A question, as a macOS alert: narrow, its buttons together at the end. */
 .host .findable {
   display: block;

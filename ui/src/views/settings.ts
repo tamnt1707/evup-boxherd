@@ -26,7 +26,6 @@ export function settingsView(app: App): View {
   // What to run by hand, when this machine cannot ask for the password.
   let manual: string | undefined;
   let launch: { opened: boolean; command: string } | undefined;
-  let name: string | undefined;
   const copier = new Copier(app);
   let token = '';
   let saved = false;
@@ -221,53 +220,6 @@ export function settingsView(app: App): View {
       ),
     );
 
-  const rename = new Action(app);
-  const saveName = () =>
-    void rename.run(async () => {
-      await put('/api/settings', { name: name ?? '' });
-      name = undefined;
-      await app.reload();
-    });
-
-  const newMachines = () => {
-    const { findable } = app;
-    const on = findable.state.on;
-    return group(
-      'find',
-      {
-        title: t('ui.find.title'),
-        footer: [
-          h('p', {}, t('ui.find.hint')),
-          h('p', {}, t('ui.find.name_hint')),
-          errorNotice(findable.action.error),
-          errorNotice(rename.error),
-        ],
-      },
-      fieldRow(
-        'ui.find.name',
-        'host-name',
-        input(name ?? app.state.name ?? '', (v) => (name = v), { maxlength: 64 }),
-        { onsubmit: saveName },
-        h('button', { type: 'submit', disabled: rename.busy }, t('ui.app.save')),
-      ),
-      row(
-        'find-switch',
-        h('span', {}, t('ui.find.switch')),
-        segmented(
-          t('ui.find.switch'),
-          [
-            ['off', t('ui.find.off')],
-            ['on', t('ui.find.on')],
-          ],
-          on ? 'on' : 'off',
-          (v) => findable.set(v === 'on'),
-          findable.action.busy,
-        ),
-      ),
-      on && h('div', { class: 'pad stack-sm', 'data-key': 'find-how' }, ...findable.instructions()),
-    );
-  };
-
   const themes: Theme[] = ['system', 'light', 'dark'];
 
   const appearance = () =>
@@ -326,7 +278,7 @@ export function settingsView(app: App): View {
         h('h1', {}, t('ui.settings.title')),
         appearance(),
         app.state.is_client && !app.state.is_host && hostToo(),
-        app.state.is_host && newMachines(),
+        app.state.is_host && app.findable.group(),
         app.state.is_host && claude(),
         app.state.mcp && claudeDesktop(app.state.mcp),
         app.state.command && commandLine(app.state.command),

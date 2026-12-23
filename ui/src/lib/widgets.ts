@@ -354,6 +354,9 @@ export function keyedDialog(
       },
     },
     h('div', { class: 'stack' }, h('h2', { id: `${key}-title` }, title), ...children),
+    // Last in the page, first to the eye: it must not take the focus a dialog
+    // gives its first control.
+    button('×', onclose, { class: 'dialog-x', 'aria-label': t('ui.app.close') }),
   );
 }
 
@@ -376,6 +379,8 @@ export function confirmDialog(
       button(action, yes, { class: 'danger' }),
     ),
   );
+  // An alert is answered with its buttons, as in macOS.
+  el.querySelector('.dialog-x')?.remove();
   el.classList.add('alert');
   el.setAttribute('aria-describedby', 'dialog-text');
   return el;

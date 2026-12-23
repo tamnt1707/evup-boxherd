@@ -430,6 +430,8 @@ export function connectView(app: App): View {
         { class: 'page stack' },
         h('h1', {}, t(view?.paired ? 'ui.client.title' : 'ui.connect.title')),
         !view ? spinner() : view.paired && join.state !== 'running' ? paired(view) : unpaired(),
+        // A host can also let others in from here, not only join another one.
+        app.state.is_host && join.state !== 'running' && app.findable.group(),
       ),
       confirming &&
         confirmDialog(

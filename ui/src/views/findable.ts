@@ -4,7 +4,19 @@ import { countdown } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
 import type { Discovery, JoinRequest } from '../lib/types';
 import { Action, type App } from '../lib/view';
-import { button, errorNotice, keyedDialog, notice, pairingCode, warning } from '../lib/widgets';
+import {
+  button,
+  errorNotice,
+  fieldRow,
+  group,
+  input,
+  keyedDialog,
+  notice,
+  pairingCode,
+  row,
+  segmented,
+  warning,
+} from '../lib/widgets';
 
 const off: Discovery = { on: false, addresses: [], requests: [] };
 const open = (r: JoinRequest) => r.state === 'waiting' || r.state === 'approved';
@@ -18,6 +30,9 @@ export class Findable {
   state: Discovery = off;
   readonly action: Action;
   private readonly answer: Action;
+  private readonly rename: Action;
+  /** The host's name as typed, until it is saved. */
+  private name: string | undefined;
   /** The request the dialog is about. */
   private shown: string | undefined;
   private readonly dismissed = new Set<string>();
@@ -26,6 +41,7 @@ export class Findable {
   constructor(private readonly app: App) {
     this.action = new Action(app);
     this.answer = new Action(app);
+    this.rename = new Action(app);
   }
 
   /** Keeps looking for requests; often only while the switch is on. */
@@ -136,6 +152,53 @@ export class Findable {
       () => (r.state === 'waiting' ? this.decide(r.id, false) : this.dismiss(r.id)),
       h('p', { class: 'muted' }, t('ui.request.from', { name: r.name, addr: r.addr })),
       ...this.body(r),
+    );
+  }
+
+  private saveName(): void {
+    void this.rename.run(async () => {
+      await put('/api/settings', { name: this.name ?? '' });
+      this.name = undefined;
+      await this.app.reload();
+    });
+  }
+
+  /** The "New machines" group, in Settings and in Connect. */
+  group(): Child {
+    const on = this.state.on;
+    return group(
+      'find',
+      {
+        title: t('ui.find.title'),
+        footer: [
+          h('p', {}, t('ui.find.hint')),
+          h('p', {}, t('ui.find.name_hint')),
+          errorNotice(this.action.error),
+          errorNotice(this.rename.error),
+        ],
+      },
+      fieldRow(
+        'ui.find.name',
+        'host-name',
+        input(this.name ?? this.app.state.name ?? '', (v) => (this.name = v), { maxlength: 64 }),
+        { onsubmit: () => this.saveName() },
+        h('button', { type: 'submit', disabled: this.rename.busy }, t('ui.app.save')),
+      ),
+      row(
+        'find-switch',
+        h('span', {}, t('ui.find.switch')),
+        segmented(
+          t('ui.find.switch'),
+          [
+            ['off', t('ui.find.off')],
+            ['on', t('ui.find.on')],
+          ],
+          on ? 'on' : 'off',
+          (v) => this.set(v === 'on'),
+          this.action.busy,
+        ),
+      ),
+      on && h('div', { class: 'pad stack-sm', 'data-key': 'find-how' }, ...this.instructions()),
     );
   }
 
