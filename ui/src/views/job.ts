@@ -163,7 +163,7 @@ export function jobView(app: App, name: string): JobView {
       ),
     );
 
-  /** The same from a terminal, or for an agent to be told. */
+  /** The same from a terminal. */
   const commandLine = (job: Job, state: JobState) =>
     h(
       'section',
@@ -179,11 +179,6 @@ export function jobView(app: App, name: string): JobView {
         },
         h('summary', { class: 'pad' }, t('ui.cli.title')),
         jobCommands(job.ref.name, state).map((command) => copier.row(command, command)),
-        h(
-          'div',
-          { class: 'line end', 'data-key': 'agent' },
-          copier.button(agentNote(job.ref.name, job.ref.machine, state), 'ui.cli.agent'),
-        ),
       ),
     );
 
@@ -205,7 +200,13 @@ export function jobView(app: App, name: string): JobView {
             job.job?.dir && h('span', { class: 'mono' }, ` · ${job.job.dir}`),
           ),
         ),
-        jobChip(state),
+        h(
+          'div',
+          { class: 'row end' },
+          jobChip(state),
+          // In sight, not inside "Command line": it is how an agent takes over.
+          copier.button(agentNote(job.ref.name, job.ref.machine, state), 'ui.cli.agent'),
+        ),
       ),
       job.error && notice('warn', t('ui.job.stale', { reason: errorText(job.error) })),
       job.job

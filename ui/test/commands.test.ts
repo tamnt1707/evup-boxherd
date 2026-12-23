@@ -180,10 +180,11 @@ describe('the jobs screen', () => {
     ]);
     press(details?.querySelector('.line') ?? null, 'Copy');
     await settle();
-    press(block(root), 'Copy for an agent');
+    const head = () => [...root.querySelectorAll('header')].at(-1) ?? null;
+    press(head(), 'Copy for an agent');
     await settle();
     expect(copied).toEqual(["boxherd reply fix '<message>'", agentNote('fix', 'a', 'done')]);
-    expect(block(root)?.textContent).toContain('Copied');
+    expect(head()?.textContent).toContain('Copied');
   });
 
   it('brings what it unfolds above the reply box', async () => {
