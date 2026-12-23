@@ -1,0 +1,10 @@
+#!/bin/sh
+# Containers have no systemd. This starts the SSH server when boxherd asks for
+# it, and refuses everything else the way a machine without a user manager does.
+case "$*" in
+"enable --now ssh") exec /usr/sbin/sshd ;;
+*)
+	echo "System has not been booted with systemd" >&2
+	exit 1
+	;;
+esac

@@ -1,0 +1,176 @@
+# Boxherd
+
+Manage your own macOS and Linux machines from one **host**, and hand work to
+Claude Code on the others (**clients**). One binary does both. All control goes
+from the host to a client over SSH, on your [Tailscale](https://tailscale.com)
+network. The client opens no control port.
+
+[Bắt đầu nhanh bằng tiếng Việt](#bắt-đầu-nhanh)
+
+## Install
+
+On every machine (needs Go 1.27+, Node and pnpm to build):
+
+```sh
+scripts/install.sh  # builds the UI and the program, copies boxherd to ~/.local/bin
+```
+
+`make install` does the same. Build with `make build`, not `go build` alone: the
+web UI has to be built first (`make ui`) to be embedded in the binary.
+
+`make dist` cross-compiles for `darwin` and `linux`, `arm64` and `amd64`, into
+`dist/`. To install a prebuilt binary: `scripts/install.sh dist/boxherd-linux-amd64`.
+
+Both sides need Tailscale, signed in to the same network. Clients also need an
+SSH server: built into macOS (Remote Login), `openssh-server` on Linux.
+
+## Quick start
+
+```sh
+# On the host
+boxherd init
+boxherd invite                       # prints: boxherd join bh1.…
+
+# On the machine to add (lists what will change, then asks)
+boxherd join bh1.… --alias mini
+
+# Back on the host
+claude setup-token                   # once; copy the token
+boxherd token set                    # paste it (hidden)
+boxherd setup mini                   # installs Claude Code and runs a test prompt
+boxherd ls                           # status, ping, CPU, RAM, current job
+boxherd project add mini:app ~/code/app --allow 'Bash(go test:*)'
+boxherd run mini:app "fix the failing test" --name fix
+boxherd reply fix "now update the changelog"
+```
+
+`boxherd ui` opens the same controls in a browser, on `127.0.0.1` only.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `init` | Make this machine the host |
+| `invite [--ttl 10m]` | Create a single-use invite and wait for a machine |
+| `join <invite> [--alias x] [--yes]` | Pair this machine with a host |
+| `setup <alias> [--login]` | Install Claude Code; send the shared token, or log in on that machine |
+| `leave [--yes]` | Disconnect this machine; works without the host |
+| `ls [--watch] [--interval 3s]` | Every machine's status, latency, CPU, RAM and current job |
+| `describe <alias> <text>`, `tag <alias> [tag…]` | Help yourself and agents choose a machine |
+| `rename <alias> <new>` | Rename; no new pairing needed |
+| `rm <alias>` / `forget <alias>` | Unpair and clean up / drop without contacting it |
+| `project add <alias>:<name> <path> [--allow tool]`, `project rm`, `project ls` | Registered directories |
+| `awake [<alias>] off\|jobs\|always` | Keep-awake mode (without an alias: this client) |
+| `token set\|clear\|status` | The shared Claude token on the host |
+| `run <target> "<prompt>" [--name j] [--detach] [--worktree]` | Start a job on `mini`, `mini:app` or `@tag` |
+| `reply <job> "<prompt>" [--detach]` | Continue the conversation |
+| `jobs`, `logs <job> [--follow] [--turn n]`, `wait <job>`, `stop <job>` | Follow and control jobs |
+| `ui [--port n] [--no-open]` | Management UI |
+| `version`, `help [command]` | |
+
+`boxherd agent`, `service` and `job-run` are run by Boxherd itself.
+
+Every operating system is also a tag (`@linux`, `@darwin`). A tag starts one job
+per machine, named `<name>-<alias>`.
+
+## For agents and scripts
+
+- `--json` on every command that returns data. Keys, states and error codes are
+  always English. A failure is `{"error":{"code","args","message"}}`.
+- `run`, `reply` and `wait` print only the final answer and any denied actions.
+  Progress and hints appear only on a terminal.
+- A command that would ask for confirmation needs `--yes` without a terminal.
+- `boxherd invite --json` prints [JSON Lines](https://jsonlines.org): first
+  `{"invite","expires"}` at once, then `{"alias"}` when a machine has joined.
+- `boxherd ls --watch --json` prints one JSON line per refresh.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success |
+| 1 | Other error |
+| 2 | Wrong usage |
+| 3 | Job failed, lost or stopped |
+| 4 | Machine offline |
+| 5 | Unknown machine, project, tag or job |
+| 6 | Login problem |
+
+## Language
+
+English and Vietnamese. The order is `--lang en|vi`, `BOXHERD_LANG`, the setting
+chosen in the UI, then the system language. Strings live in
+`internal/i18n/locales/<lang>/*.json`; tests fail when a key or placeholder is
+missing in one language.
+
+## Security
+
+- Only join a host you control: it runs commands as your user. A compromised
+  host means every client is compromised.
+- `rm` reports success only when the machine confirms the cleanup. If it
+  refuses the host's key, run `boxherd leave` there and `boxherd forget` here.
+- A machine cannot take an alias that is already a `Host` in your
+  `~/.ssh/config`.
+- A login that Claude rejects during a job shows as "not logged in" until
+  `boxherd setup` succeeds again.
+- What the host does is recorded in `~/.boxherd/activity.log`, without secrets.
+- The host's key is accepted only from the host's addresses, with forwarding
+  disabled. Host keys are pinned; a changed one is refused.
+- `authorized_keys` and `~/.ssh/config` get targeted edits, with a
+  `.boxherd-bak` copy of the file as it was before Boxherd first changed it.
+- The Claude token travels over SSH on stdin, is stored with mode `0600`, and is
+  given only to the Claude process. `ANTHROPIC_API_KEY` and
+  `ANTHROPIC_AUTH_TOKEN` are removed from it. Removing the file does not revoke
+  the token.
+- Jobs run with `acceptEdits` and deny everything else that would need approval.
+- `claude -p` loads a project's hooks and MCP servers without asking: register
+  only projects you trust.
+
+## Limits
+
+- Closing a laptop lid usually still puts it to sleep, and a sleeping machine
+  cannot be woken. An offline machine may be asleep, off or disconnected.
+- Not yet checked on real hardware: enabling Remote Login and Full Disk Access,
+  file access to Desktop/Documents/Downloads from SSH jobs, the LaunchAgent,
+  `caffeinate`, `systemd-inhibit` and user services on a real Linux desktop or
+  server. See section 12 of [HANDOFF.md](HANDOFF.md).
+
+## Development
+
+```sh
+make check        # format check, lint, Go and UI tests, build
+make e2e          # two Docker containers: real sshd, real network, fake Claude
+make test-docker  # go test -race on Linux
+make lint-docker  # golangci-lint on Linux
+```
+
+Tests use temporary home directories and set `BOXHERD_NO_SERVICE=1`, so they
+never touch your `~/.ssh`, `~/.boxherd` or service manager.
+
+Environment variables for tests and unusual setups: `BOXHERD_HOME` (state
+directory), `BOXHERD_ADDRS` (comma-separated addresses instead of Tailscale's),
+`BOXHERD_SSH_PORT`, `BOXHERD_HOSTKEY_DIR`, `BOXHERD_CLAUDE_INSTALL` (installer
+command), `BOXHERD_NO_SERVICE`.
+
+## Bắt đầu nhanh
+
+Boxherd quản lý nhiều máy macOS/Linux của bạn từ một **máy chủ** và giao việc
+cho Claude Code trên các **máy khách**. Cả hai máy cần Tailscale.
+
+```sh
+make install                        # trên mỗi máy
+
+boxherd init                        # trên máy chủ
+boxherd invite                      # in ra lệnh: boxherd join bh1.…
+
+boxherd join bh1.… --alias mini     # trên máy muốn thêm
+
+claude setup-token                  # trên máy chủ, một lần
+boxherd token set                   # dán token (không hiển thị)
+boxherd setup mini                  # cài và kiểm tra Claude Code
+boxherd ls --watch                  # theo dõi trạng thái, độ trễ, CPU, RAM
+boxherd run mini "kiểm tra dung lượng đĩa và báo lại" --name dia
+boxherd reply dia "dọn bớt file tạm"
+boxherd ui                          # giao diện web
+```
+
+Thêm `--lang vi` để dùng tiếng Việt nếu hệ thống đang để tiếng Anh. Để ngắt một
+máy khách khỏi máy chủ, chạy `boxherd leave` ngay trên máy đó.
