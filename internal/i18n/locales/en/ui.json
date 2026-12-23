@@ -342,5 +342,11 @@
   "ui.claude.logout_own": "Claude Code is signed out for that user on that machine, also outside Boxherd. Jobs cannot run there until it signs in again.",
   "ui.model.label": "Model",
   "ui.model.default": "Default (the machine’s own)",
-  "ui.model.keep": "Keep the job’s model"
+  "ui.model.keep": "Keep the job’s model",
+  "ui.cli.title": "Command line",
+  "ui.cli.agent": "Copy for an agent",
+  "ui.cli.target": "<target>",
+  "ui.cli.prompt": "<prompt>",
+  "ui.cli.message": "<message>",
+  "ui.menu.copy_command": "Copy command"
 }

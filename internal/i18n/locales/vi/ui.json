@@ -342,5 +342,11 @@
   "ui.claude.logout_own": "Claude Code bị đăng xuất với người dùng đó trên máy đó, kể cả ngoài Boxherd. Máy đó không chạy được công việc cho đến khi đăng nhập lại.",
   "ui.model.label": "Model",
   "ui.model.default": "Mặc định (của máy đó)",
-  "ui.model.keep": "Giữ model của công việc"
+  "ui.model.keep": "Giữ model của công việc",
+  "ui.cli.title": "Dòng lệnh",
+  "ui.cli.agent": "Sao chép cho agent",
+  "ui.cli.target": "<nơi gửi>",
+  "ui.cli.prompt": "<yêu cầu>",
+  "ui.cli.message": "<nội dung>",
+  "ui.menu.copy_command": "Sao chép lệnh"
 }

@@ -1,4 +1,5 @@
 import { del, post, put } from '../lib/api';
+import { Copier } from '../lib/copy';
 import { h } from '../lib/dom';
 import { t, type UiKey } from '../lib/i18n';
 import type { CommandState, Lang, Theme } from '../lib/types';
@@ -25,8 +26,7 @@ export function settingsView(app: App): View {
   let manual: string | undefined;
   let launch: { opened: boolean; command: string } | undefined;
   let name: string | undefined;
-  // The text last put on the clipboard, so that only its button says so.
-  let copied = '';
+  const copier = new Copier(app);
   let token = '';
   let saved = false;
   // What was just picked, shown while it is being saved.
@@ -56,31 +56,9 @@ export function settingsView(app: App): View {
   const getToken = () =>
     void terminal.run(async () => {
       launch = undefined;
-      copied = '';
+      copier.reset();
       launch = await post<{ opened: boolean; command: string }>('/api/token/terminal');
     });
-
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      copied = text;
-    } catch {
-      // Without clipboard access the text stays selectable.
-    }
-    app.render();
-  };
-
-  const copyButton = (text: string) =>
-    button(t(copied === text ? 'ui.app.copied' : 'ui.app.copy'), () => void copy(text));
-
-  // Something to paste elsewhere, in a row of its own.
-  const codeRow = (key: string, text: string) =>
-    h(
-      'div',
-      { class: 'line code', 'data-key': key },
-      h('pre', { class: 'command' }, text),
-      copyButton(text),
-    );
 
   const claudeDesktop = ({ config, file }: { config: string; file: string }) =>
     group(
@@ -93,13 +71,13 @@ export function settingsView(app: App): View {
           h('p', {}, t('ui.settings.mcp_restart')),
         ],
       },
-      codeRow('mcp-config', config),
+      copier.row('mcp-config', config),
     );
 
   const changeCommand = (request: () => Promise<{ manual?: string }>) =>
     void install.run(async () => {
       manual = undefined;
-      copied = '';
+      copier.reset();
       try {
         manual = (await request()).manual;
       } finally {
@@ -156,7 +134,7 @@ export function settingsView(app: App): View {
           { class: 'pad', role: 'status', 'data-key': 'command-next' },
           t('ui.settings.command_manual'),
         ),
-      manual && codeRow('command-manual', manual),
+      manual && copier.row('command-manual', manual),
     );
   };
 
@@ -215,7 +193,7 @@ export function settingsView(app: App): View {
           { class: 'pad', role: 'status', 'data-key': 'token-next' },
           t(launch.opened ? 'ui.settings.token_opened' : 'ui.settings.token_manual'),
         ),
-      launch && !launch.opened && codeRow('token-command', launch.command),
+      launch && !launch.opened && copier.row('token-command', launch.command),
     );
 
   const becomeHost = () =>

@@ -15,6 +15,14 @@ const atEnd = (el: Element): boolean => el.scrollHeight - el.scrollTop - el.clie
 
 const marked = (root: ParentNode) => root.querySelectorAll<HTMLElement>('[data-follow]');
 
+/** Scrolls the conversation around an element to its end. */
+export function toEnd(el: Element): void {
+  const pane = el.closest('[data-follow]');
+  if (!pane) return;
+  const view = scroller(pane);
+  view.scrollTop = view.scrollHeight;
+}
+
 /** Renders, then moves the readers who were at the end to the new end. */
 export function following(root: ParentNode, render: () => void): void {
   const before = new Map(

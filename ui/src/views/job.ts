@@ -1,9 +1,12 @@
 import { get, post, segment, toApiError } from '../lib/api';
 import { steps } from '../lib/activity';
 import { h, type Child } from '../lib/dom';
+import { agentNote, jobCommands } from '../lib/commands';
+import { Copier } from '../lib/copy';
+import { toEnd } from '../lib/follow';
 import { since } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
-import type { Events, Job, Turn } from '../lib/types';
+import type { Events, Job, JobState, Turn } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
 import {
   button,
@@ -30,6 +33,7 @@ export function jobView(app: App, name: string): JobView {
   const log = { turn: 0, offset: 0, lines: [] as unknown[] };
   const reply = new Action(app);
   const stop = new Action(app);
+  const copier = new Copier(app);
   let prompt = '';
   let model = '';
   let confirming = false;
@@ -152,6 +156,30 @@ export function jobView(app: App, name: string): JobView {
       ),
     );
 
+  /** The same from a terminal, or for an agent to be told. */
+  const commandLine = (job: Job, state: JobState) =>
+    h(
+      'section',
+      { class: 'box', 'data-key': 'cli' },
+      h(
+        'details',
+        {
+          // It is the last thing above the reply box, which would cover it.
+          ontoggle: (e: Event) => {
+            const details = e.target as HTMLDetailsElement;
+            if (details.open) toEnd(details);
+          },
+        },
+        h('summary', { class: 'pad' }, t('ui.cli.title')),
+        jobCommands(job.ref.name, state).map((command) => copier.row(command, command)),
+        h(
+          'div',
+          { class: 'line end', 'data-key': 'agent' },
+          copier.button(agentNote(job.ref.name, job.ref.machine, state), 'ui.cli.agent'),
+        ),
+      ),
+    );
+
   const conversation = (job: Job): Child[] => {
     const state = job.job?.state ?? job.ref.state;
     const running = state === 'running';
@@ -186,6 +214,7 @@ export function jobView(app: App, name: string): JobView {
             disabled: stop.busy,
           }),
         ),
+      commandLine(job, state),
       // Stays at the bottom of the pane while the conversation scrolls.
       h(
         'section',

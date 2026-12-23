@@ -1,4 +1,6 @@
 import { get, post, segment } from '../lib/api';
+import { jobCommands, runCommand } from '../lib/commands';
+import { Copier } from '../lib/copy';
 import { h } from '../lib/dom';
 import { ago } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
@@ -13,6 +15,7 @@ import {
   errorNotice,
   field,
   form,
+  group,
   iconButton,
   input,
   mark,
@@ -53,6 +56,7 @@ export function jobsView(app: App, route: Route): View {
   let blank = false;
   const draft = { target: '', prompt: '', name: '', model: '', worktree: false };
   const start = new Action(app);
+  const copier = new Copier(app);
 
   /** Opens the detail of the job that is selected now. */
   const sync = () => {
@@ -139,7 +143,15 @@ export function jobsView(app: App, route: Route): View {
             field(
               'ui.jobs.prompt',
               'prompt',
-              textarea(draft.prompt, (v) => (draft.prompt = v), { required: true, rows: 5 }),
+              // The command below says what the form does.
+              textarea(
+                draft.prompt,
+                (v) => {
+                  draft.prompt = v;
+                  app.render();
+                },
+                { required: true, rows: 5 },
+              ),
             ),
             field(
               'ui.model.label',
@@ -152,7 +164,10 @@ export function jobsView(app: App, route: Route): View {
             field(
               'ui.jobs.name',
               'job-name',
-              input(draft.name, (v) => (draft.name = v)),
+              input(draft.name, (v) => {
+                draft.name = v;
+                app.render();
+              }),
               'ui.edit.alias_hint',
             ),
             draft.target.includes(':') &&
@@ -164,6 +179,7 @@ export function jobsView(app: App, route: Route): View {
                   checked: draft.worktree,
                   onchange: (e: Event) => {
                     draft.worktree = (e.target as HTMLInputElement).checked;
+                    app.render();
                   },
                 }),
                 h('span', {}, t('ui.jobs.worktree')),
@@ -180,6 +196,8 @@ export function jobsView(app: App, route: Route): View {
               ),
             ),
           ),
+      machines.length > 0 &&
+        group('cli', { title: t('ui.cli.title') }, copier.row('run', runCommand(draft))),
       outcome &&
         notice(
           outcome.failed.length ? 'warn' : 'ok',
@@ -231,6 +249,11 @@ export function jobsView(app: App, route: Route): View {
           reveal('#prompt');
           open();
         },
+      },
+      {
+        label: t('ui.menu.copy_command'),
+        // The next thing to do with it: wait for it, or answer it.
+        run: () => void copier.copy(jobCommands(j.name, j.state)[0] ?? ''),
       },
       { label: t('ui.menu.copy_name'), run: () => copyName(j.name) },
     ];

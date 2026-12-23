@@ -21,6 +21,7 @@ const HANDLERS = [
   'oncancel',
   'oncontextmenu',
   'onkeydown',
+  'ontoggle',
 ] as const;
 
 type Controlled = HTMLInputElement & { controlled?: { value?: string; checked?: boolean } };

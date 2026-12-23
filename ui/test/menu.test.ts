@@ -286,6 +286,7 @@ describe('a job row', () => {
       'Reply',
       'Stop job',
       'New job on this machine',
+      'Copy command',
       'Copy name',
     ]);
     expect(disabled()).toEqual(['Reply']);
