@@ -6,12 +6,12 @@
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
-  font-size: 0.9375rem;
-  line-height: 1.55;
-  overflow-wrap: break-word;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 h1,
@@ -22,15 +22,16 @@ h3 {
 }
 
 h1 {
-  font-size: 1.5rem;
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
 }
 
 h2 {
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
 }
 
 h3 {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
 }
 
 p,
@@ -45,7 +46,8 @@ ol {
 }
 
 a {
-  color: var(--accent);
+  color: inherit;
+  text-underline-offset: 0.2em;
 }
 
 code,
@@ -56,56 +58,77 @@ pre,
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-/* Layout */
+/* Shell: the sidebar, then the page. */
 
-.topbar {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+#app {
+  display: grid;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
 }
 
-.topbar-inner {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 0.5rem 1rem;
+.side {
+  border-right: 1px solid var(--border);
+  padding: 1rem 0.625rem;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1.5rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-height: 0;
+  overflow: auto;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  padding: 0 0.5rem 1.125rem;
   font-weight: 700;
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
+  letter-spacing: -0.02em;
+}
+
+.brand svg {
+  flex: none;
+  fill: currentColor;
+}
+
+.brand .mark-signal {
+  fill: var(--signal);
 }
 
 .nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
+  flex-direction: column;
+  gap: 0.125rem;
 }
 
 .nav a {
-  padding: 0.4rem 0.75rem;
-  border-radius: 0.5rem;
-  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.625rem;
+  border-radius: 0.375rem;
+  color: var(--muted-foreground);
   text-decoration: none;
   font-weight: 500;
 }
 
-.nav a:hover {
-  background: var(--surface-2);
+.nav a:hover,
+.nav a[aria-current='page'] {
+  background: var(--muted);
+  color: var(--foreground);
 }
 
-.nav a[aria-current='page'] {
-  background: var(--working-soft);
-  color: var(--working);
+.host {
+  margin-top: auto;
+  padding: 0.5rem 0.625rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
 }
 
 .skip {
@@ -117,14 +140,20 @@ pre,
   left: 0.5rem;
   top: 0.5rem;
   z-index: 10;
-  background: var(--surface);
+  background: var(--card);
   padding: 0.5rem;
 }
 
 main {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 4rem;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem 1.75rem 3rem;
+}
+
+/* Without a sidebar: loading, or an expired session. */
+main:only-child {
+  grid-column: 1 / -1;
 }
 
 .stack {
@@ -170,16 +199,15 @@ main {
 }
 
 .card {
-  background: var(--surface);
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  padding: 1.125rem;
-  box-shadow: 0 1px 3px var(--shadow);
+  border-radius: 0.625rem;
+  padding: 0.875rem;
   min-width: 0;
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .small {
@@ -196,7 +224,7 @@ main {
 }
 
 .tile {
-  background: var(--surface);
+  background: var(--card);
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   padding: 0.625rem 0.875rem;
@@ -206,7 +234,7 @@ main {
 }
 
 .tile dt {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 0.8125rem;
 }
 
@@ -216,67 +244,62 @@ main {
   font-weight: 600;
 }
 
-/* Status */
+/* Status: always an icon and a word, never color alone. */
 
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.15rem 0.625rem;
-  border-radius: 99rem;
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
-  background: var(--off-soft);
-  color: var(--off);
+  color: var(--muted-foreground);
 }
 
-.chip.ready,
-.chip.done {
-  background: var(--ok-soft);
-  color: var(--ok);
+.ready,
+.done {
+  --tone: var(--signal);
 }
 
-.chip.working,
-.chip.running {
-  background: var(--working-soft);
-  color: var(--working);
+.working,
+.running {
+  --tone: var(--info);
 }
 
-.chip.attention,
-.chip.stopped,
-.chip.removing {
-  background: var(--warn-soft);
-  color: var(--warn);
+.attention,
+.stopped,
+.removing {
+  --tone: var(--warning);
 }
 
-.chip.failed,
-.chip.lost {
-  background: var(--danger-soft);
-  color: var(--danger);
+.failed,
+.lost {
+  --tone: var(--destructive);
+}
+
+.chip,
+.mark {
+  color: var(--tone, var(--muted-foreground));
 }
 
 .notice {
-  border-radius: 0.625rem;
-  padding: 0.75rem 0.875rem;
-  background: var(--working-soft);
-  color: var(--text);
-  border-left: 4px solid var(--working);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--tone, var(--info));
+  border-radius: 0.375rem;
+  padding: 0.625rem 0.75rem;
+  background: var(--card);
 }
 
 .notice.warn {
-  background: var(--warn-soft);
-  border-left-color: var(--warn);
+  --tone: var(--warning);
 }
 
 .notice.error {
-  background: var(--danger-soft);
-  border-left-color: var(--danger);
+  --tone: var(--destructive);
 }
 
 .notice.ok {
-  background: var(--ok-soft);
-  border-left-color: var(--ok);
+  --tone: var(--success);
 }
 
 /* Meters */
@@ -291,22 +314,22 @@ main {
 .meter {
   display: block;
   width: 100%;
-  height: 0.5rem;
+  height: 0.25rem;
   border-radius: 99rem;
   overflow: hidden;
-  background: var(--surface-2);
+  background: var(--muted);
 }
 
 .meter rect {
-  fill: var(--accent);
+  fill: var(--foreground);
 }
 
 .meter rect.high {
-  fill: var(--warn);
+  fill: var(--warning);
 }
 
 .meter rect.full {
-  fill: var(--danger);
+  fill: var(--destructive);
 }
 
 .spark {
@@ -314,7 +337,7 @@ main {
   width: 7rem;
   height: 1.75rem;
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--foreground);
   stroke-width: 1.5;
 }
 
@@ -345,7 +368,7 @@ main {
 }
 
 .facts dt {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .facts dd {
@@ -383,7 +406,7 @@ fieldset {
 
 .check input {
   margin-top: 0.3rem;
-  accent-color: var(--accent);
+  accent-color: var(--primary);
 }
 
 input[type='text'],
@@ -391,13 +414,13 @@ input[type='password'],
 select,
 textarea {
   font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--control-border);
-  border-radius: 0.5rem;
-  padding: 0.45rem 0.625rem;
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--input);
+  border-radius: 0.375rem;
+  padding: 0.35rem 0.625rem;
   width: 100%;
-  min-height: 2.5rem;
+  min-height: 2.25rem;
 }
 
 .row select {
@@ -416,14 +439,14 @@ textarea.mono {
 button,
 .button {
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
-  border-radius: 0.5rem;
-  border: 1px solid var(--control-border);
-  background: var(--surface);
-  color: var(--text);
-  padding: 0.4rem 0.875rem;
-  min-height: 2.5rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--input);
+  background: transparent;
+  color: var(--foreground);
+  padding: 0.3rem 0.75rem;
+  min-height: 2rem;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
@@ -433,26 +456,24 @@ button,
 
 button:hover,
 .button:hover {
-  background: var(--surface-2);
+  background: var(--muted);
 }
 
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+button.primary,
+.button.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
 }
 
-button.primary:hover {
-  filter: brightness(1.08);
+button.primary:hover,
+.button.primary:hover {
+  filter: brightness(1.15);
 }
 
 button.danger {
-  border-color: var(--danger);
-  color: var(--danger);
-}
-
-button.danger:hover {
-  background: var(--danger-soft);
+  border-color: var(--destructive);
+  color: var(--destructive);
 }
 
 button:disabled {
@@ -487,11 +508,11 @@ button:disabled {
   border-radius: 0.75rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--card);
 }
 
 .turn.you {
-  background: var(--working-soft);
+  background: var(--muted);
   margin-left: min(3rem, 8%);
 }
 
@@ -510,20 +531,20 @@ button:disabled {
 }
 
 .steps li {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .steps li.current {
-  color: var(--text);
+  color: var(--foreground);
   font-weight: 600;
 }
 
 .steps li.done {
-  color: var(--ok);
+  color: var(--success);
 }
 
 pre.command {
-  background: var(--surface-2);
+  background: var(--muted);
   border-radius: 0.5rem;
   padding: 0.625rem;
   margin: 0;
@@ -537,14 +558,14 @@ pre.command {
 dialog {
   border: 1px solid var(--border);
   border-radius: 0.875rem;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--card);
+  color: var(--foreground);
   padding: 1.25rem;
   width: min(36rem, calc(100vw - 2rem));
 }
 
 dialog::backdrop {
-  background: var(--backdrop);
+  background: var(--overlay);
 }
 
 .empty {
@@ -559,7 +580,7 @@ dialog::backdrop {
   margin: 3rem auto;
   border-radius: 50%;
   border: 3px solid var(--border);
-  border-top-color: var(--accent);
+  border-top-color: var(--signal);
   animation: spin 0.8s linear infinite;
 }
 
@@ -586,10 +607,6 @@ dialog::backdrop {
 }
 
 @media (max-width: 30rem) {
-  main {
-    padding-inline: 0.75rem;
-  }
-
   .facts {
     grid-template-columns: 1fr;
   }
@@ -609,4 +626,45 @@ dialog::backdrop {
 
 .grid.list-plain {
   align-items: stretch;
+}
+
+/* Narrow windows: the sidebar moves to the top and the page scrolls. */
+@media (max-width: 760px) {
+  #app {
+    display: block;
+    height: auto;
+  }
+
+  .side {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 0.5rem 0.75rem;
+  }
+
+  .brand {
+    padding: 0 0.25rem;
+  }
+
+  .nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .nav a {
+    gap: 0.375rem;
+    padding: 0.375rem 0.5rem;
+  }
+
+  .host {
+    display: none;
+  }
+
+  main {
+    overflow: visible;
+    padding: 0.75rem 0.75rem 3rem;
+  }
 }

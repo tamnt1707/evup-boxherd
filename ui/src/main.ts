@@ -87,34 +87,42 @@ function navigation(): HTMLElement {
         : [['welcome', 'ui.nav.welcome', ['welcome', 'connect']]];
   links.push(['settings', 'ui.nav.settings', ['settings']]);
   return h(
-    'header',
-    { class: 'topbar' },
+    'div',
+    { class: 'side', 'data-key': 'side' },
+    h('span', { class: 'brand' }, mark(), t('ui.app.name')),
     h(
-      'div',
-      { class: 'topbar-inner' },
-      h(
-        'span',
-        { class: 'brand' },
-        h('img', { src: '/favicon.svg', alt: '', width: 24, height: 24 }),
-        t('ui.app.name'),
-      ),
-      h(
-        'nav',
-        { class: 'nav', 'aria-label': t('ui.nav.label') },
-        links.map(([page, label, pages]) =>
-          h(
-            'a',
-            {
-              href: `#/${page}`,
-              'aria-current': pages.includes(route.page) ? 'page' : false,
-              'data-key': page,
-            },
-            t(label),
-          ),
+      'nav',
+      { class: 'nav', 'aria-label': t('ui.nav.label') },
+      links.map(([page, label, pages]) =>
+        h(
+          'a',
+          {
+            href: `#/${page}`,
+            'aria-current': pages.includes(route.page) ? 'page' : false,
+            'data-key': page,
+          },
+          t(label),
         ),
       ),
     ),
+    role !== '' && h('p', { class: 'host' }, thisMachine(role)),
   );
+}
+
+/** The E of EvUp, with its bar in the brand color. */
+function mark(): HTMLElement {
+  return h(
+    'svg',
+    { viewBox: '0 0 20 20', width: 20, height: 20, 'aria-hidden': 'true' },
+    h('rect', { class: 'mark-signal', x: 2, y: 2, width: 16, height: 3.5 }),
+    h('path', { d: 'M2 2h3.5v16H2zM2 8.25h11v3.5H2zM2 14.5h16V18H2z' }),
+  );
+}
+
+function thisMachine(role: 'host' | 'client'): string {
+  const mac = state?.platform === 'darwin';
+  if (role === 'host') return t(mac ? 'ui.nav.host_mac' : 'ui.nav.host_machine');
+  return t(mac ? 'ui.nav.client_mac' : 'ui.nav.client_machine');
 }
 
 function page(): Node[] {

@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <!-- ui/public/favicon.svg with the margin of a macOS app icon. -->
   <g transform="translate(100 100) scale(25.75)">
-    <rect width="32" height="32" rx="7" fill="#2456c9"/>
-    <path d="M8 8h7v7H8zm9 0h7v7h-7zM8 17h7v7H8z" fill="#fff"/>
-    <path d="M17 17h7v7h-7z" fill="#9dbcff"/>
+    <rect width="32" height="32" rx="7" fill="#171613"/>
+    <path fill="#68c894" d="M8 8h16v3.5H8z"/>
+    <path fill="#faf9f7" d="M8 8h3.5v16H8zM8 14.25h11v3.5H8zM8 20.5h16V24H8z"/>
   </g>
 </svg>
