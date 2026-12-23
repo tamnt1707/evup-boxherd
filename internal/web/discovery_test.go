@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"boxherd/internal/client"
 	"boxherd/internal/core"
@@ -133,5 +134,33 @@ func TestJoinAFoundHostWaitsForTheCode(t *testing.T) {
 	<-a.s.join.stop()
 	if got := a.s.join.get(); got.State != "error" {
 		t.Errorf("after closing: %+v", got)
+	}
+}
+
+func TestDiscoveryTellsWhenTooManyHaveTried(t *testing.T) {
+	a := newAPI(t)
+	a.call("POST", "/api/role", `{"role":"host"}`, nil)
+	var v findView
+	a.call("PUT", "/api/discovery", `{"on":true}`, &v)
+	if v.TooMany {
+		t.Fatal("too many already")
+	}
+	for range 20 {
+		o, err := pairing.Ask(context.Background(), v.Addresses[0], "stranger")
+		if err != nil {
+			break
+		}
+		o.Close()
+		time.Sleep(30 * time.Millisecond)
+	}
+	a.call("GET", "/api/discovery", "", &v)
+	if !v.TooMany {
+		t.Errorf("view = %+v", v)
+	}
+	// Switching off and on starts again.
+	a.call("PUT", "/api/discovery", `{"on":false}`, nil)
+	a.call("PUT", "/api/discovery", `{"on":true}`, &v)
+	if v.TooMany {
+		t.Error("still too many")
 	}
 }

@@ -129,6 +129,12 @@ func NewClient(t *testing.T) *Client {
 	return c
 }
 
+// HostKeyFile is where the machine reads the public host key of a type from
+// when it tells the host its keys.
+func (c *Client) HostKeyFile(kind string) string {
+	return filepath.Join(c.hostDir, "ssh_host_"+kind+"_key.pub")
+}
+
 // Rekey gives the SSH server a new host key, as a reinstall would.
 func (c *Client) Rekey() {
 	c.t.Helper()

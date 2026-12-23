@@ -88,3 +88,21 @@ describe('a machine asking to join', () => {
     expect(root.querySelector('dialog')).toBeNull();
   });
 });
+
+describe('the switch', () => {
+  it('tells the owner when too many have tried', async () => {
+    const { server } = setUp();
+    const app = { state: { name: 'studio' } } as unknown as App;
+    const findable = new Findable(app);
+    const text = () => {
+      const root = h('div', {});
+      morph(root, [h('div', {}, ...findable.instructions())]);
+      return root.textContent;
+    };
+    await findable.load();
+    expect(text()).not.toContain(en['ui.find.too_many']);
+    server.too_many = true;
+    await findable.load();
+    expect(text()).toContain(en['ui.find.too_many']);
+  });
+});

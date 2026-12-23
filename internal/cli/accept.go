@@ -45,6 +45,7 @@ func (a *app) answerRequests(l *pairing.Listener) error {
 	lines := a.lines()
 	var asking *pairing.Request
 	asked, reported := map[string]bool{}, map[string]bool{}
+	told := false
 	for {
 		over := false
 		select {
@@ -73,6 +74,13 @@ func (a *app) answerRequests(l *pairing.Listener) error {
 			asking = nil
 		}
 
+		if !told && l.Exhausted() {
+			told = true
+			if err := a.emitLine(map[string]bool{"too_many_attempts": true}, func() {}); err != nil {
+				return err
+			}
+			a.errorf("\n%s", a.style(a.ErrTTY, yellow, a.p.T("cli.accept.too_many")))
+		}
 		requests := l.Requests()
 		for _, r := range requests {
 			if reported[r.ID] || r.State == pairing.Waiting || r.State == pairing.Approved {
@@ -104,6 +112,7 @@ func (a *app) answerRequests(l *pairing.Listener) error {
 			}
 			asked[r.ID], asking = true, &r
 			// What was typed before the question does not answer it.
+			a.discard()
 			for drained := false; !drained; {
 				select {
 				case <-lines:

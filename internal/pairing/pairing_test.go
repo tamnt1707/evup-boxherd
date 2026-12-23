@@ -599,3 +599,99 @@ func TestTarget(t *testing.T) {
 		}
 	}
 }
+
+// The clock that stands still while a Mac sleeps must not keep it findable.
+func TestSwitchesOffByTheWallClock(t *testing.T) {
+	asleep := func(h *host) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.Expires = time.Now().Add(-time.Second).Round(0)
+	}
+	t.Run("by itself", func(t *testing.T) {
+		h := listen(t, func(o *Options) { o.tick = 10 * time.Millisecond })
+		asleep(h)
+		select {
+		case <-h.Done():
+		case <-time.After(5 * time.Second):
+			t.Fatal("still on")
+		}
+	})
+	t.Run("before taking a connection", func(t *testing.T) {
+		h := listen(t, func(o *Options) { o.tick = time.Hour })
+		asleep(h)
+		if h.Listening() {
+			t.Error("says it is listening")
+		}
+		if o, err := Ask(context.Background(), h.address, "late"); err == nil {
+			o.Close()
+			t.Error("took a request after its time")
+		}
+		if len(h.Requests()) != 0 {
+			t.Error("a request after its time")
+		}
+	})
+}
+
+func TestScanDropsAnswersFromOutsideTheSubnet(t *testing.T) {
+	h := listen(t, nil)
+	target := []netip.AddrPort{netip.MustParseAddrPort(h.address)}
+	for subnet, want := range map[string]int{"127.0.0.0/8": 1, "10.1.2.0/24": 0} {
+		var found []Found
+		probeUDP(context.Background(), netip.MustParseAddr("127.0.0.1"), netip.MustParsePrefix(subnet), target,
+			500*time.Millisecond, func(f Found) { found = append(found, f) })
+		if len(found) != want {
+			t.Errorf("subnet %s: %d answers, want %d", subnet, len(found), want)
+		}
+	}
+}
+
+func TestMergeKeepsLocalAddressesApart(t *testing.T) {
+	f := func(addr string, ts bool) Found {
+		return Found{Info: Info{Name: "mac", HostID: "h-a", Version: "1"}, Addr: addr, Port: Port, Tailscale: ts}
+	}
+	addrs := func(in ...Found) (out []string) {
+		for _, f := range merge(in, "") {
+			out = append(out, f.Addr)
+		}
+		return out
+	}
+	// Somebody answering with the real host's ID does not take its place.
+	if got := addrs(f("192.168.1.66", false), f("192.168.1.5", false)); !slices.Equal(got, []string{"192.168.1.5", "192.168.1.66"}) {
+		t.Errorf("two local: %v", got)
+	}
+	if got := addrs(f("192.168.1.5", false), f("100.64.0.5", true)); !slices.Equal(got, []string{"100.64.0.5"}) {
+		t.Errorf("a pair: %v", got)
+	}
+	// With two local ones it cannot tell which belongs to the Tailscale one.
+	got := addrs(f("192.168.1.66", false), f("100.64.0.5", true), f("192.168.1.5", false))
+	if !slices.Equal(got, []string{"100.64.0.5", "192.168.1.5", "192.168.1.66"}) {
+		t.Errorf("three: %v", got)
+	}
+	if got := addrs(f("192.168.1.5", false), f("192.168.1.5", false)); len(got) != 1 {
+		t.Errorf("the same answer twice: %v", got)
+	}
+}
+
+func TestOwnerHearsThatTheBudgetIsSpent(t *testing.T) {
+	l := &Listener{ctx: context.Background(), exchanges: map[netip.Addr]int{}, changed: make(chan struct{}, 1)}
+	source := netip.MustParseAddr("10.0.0.1")
+	for i := range maxPerSource {
+		if l.reserve(source) != "" || l.Exhausted() {
+			t.Fatalf("exchange %d", i)
+		}
+	}
+	// Being busy with a pending request is not the budget.
+	busy := &Listener{ctx: context.Background(), exchanges: map[netip.Addr]int{}, changed: make(chan struct{}, 1)}
+	busy.requests = []*pending{{Request: Request{Addr: source.String(), State: Waiting}}}
+	if busy.reserve(source) != "host_busy" || busy.Exhausted() {
+		t.Error("a pending request counted as the budget")
+	}
+	if l.reserve(source) != "host_busy" || !l.Exhausted() {
+		t.Error("the owner is not told")
+	}
+	select {
+	case <-l.Changed():
+	default:
+		t.Error("no change announced")
+	}
+}

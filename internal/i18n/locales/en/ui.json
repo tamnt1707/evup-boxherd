@@ -315,6 +315,7 @@
   "ui.find.other": "Or without an invite",
   "ui.find.start": "Let the new machine find this host",
   "ui.find.stop": "Stop",
+  "ui.find.too_many": "Too many attempts to join. Switch off and on again to allow more.",
   "ui.request.title": "A machine asks to join",
   "ui.request.from": "\"{name}\" at {addr}",
   "ui.request.check": "Approve only if that machine shows the same code. The name alone does not prove which machine it is.",

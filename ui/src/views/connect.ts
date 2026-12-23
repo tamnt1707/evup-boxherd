@@ -90,7 +90,7 @@ export function connectView(app: App): View {
       !search.busy && hosts?.length === 0 && h('p', { class: 'pad muted' }, t('ui.connect.none')),
       ...(hosts ?? []).map((f) =>
         row(
-          `host-${f.host_id}`,
+          `host-${f.host_id}-${f.addr}`,
           // Two hosts may have one name: the address tells them apart.
           h(
             'span',

@@ -94,6 +94,8 @@ type Options struct {
 	Pair func(ctx context.Context, s *Session) (string, error)
 	// Log, when set, hears of each request as it arrives and as it ends.
 	Log func(Request)
+
+	tick time.Duration // between looks at the wall clock; 0 means a second
 }
 
 // Listener is a host that lets itself be found, for a while.
@@ -115,6 +117,7 @@ type Listener struct {
 	total     int
 	exchanges map[netip.Addr]int
 	answered  int
+	exhausted bool // a join was refused for the exchange budget
 	requests  []*pending
 	changed   chan struct{}
 	second    int64 // of the datagrams counted
@@ -162,6 +165,7 @@ func Listen(ctx context.Context, o Options) (*Listener, error) {
 		l.wg.Add(1)
 		go l.accept(t)
 	}
+	go l.watchClock(o.tick)
 	go func() {
 		<-l.ctx.Done()
 		l.mu.Lock()
@@ -175,6 +179,37 @@ func Listen(ctx context.Context, o Options) (*Listener, error) {
 		l.notify()
 	}()
 	return l, nil
+}
+
+// past reports whether a time has come by the wall clock. Timers and contexts
+// use the monotonic clock, which stands still while a Mac sleeps.
+func past(t time.Time) bool { return !time.Now().Round(0).Before(t.Round(0)) }
+
+func (l *Listener) watchClock(every time.Duration) {
+	if every <= 0 {
+		every = time.Second
+	}
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-l.ctx.Done():
+			return
+		case <-ticker.C:
+			l.mu.Lock()
+			l.overLocked()
+			l.mu.Unlock()
+		}
+	}
+}
+
+// overLocked reports whether the time to be found is up, and stops listening
+// when the wall clock says so first. l.mu is held.
+func (l *Listener) overLocked() bool {
+	if l.ctx.Err() == nil && !l.Expires.IsZero() && past(l.Expires) {
+		l.cancel()
+	}
+	return l.ctx.Err() != nil
 }
 
 // listenUDP answers broadcast probes. A socket on an address does not hear the
@@ -234,6 +269,9 @@ func (l *Listener) answer(in, out *net.UDPConn) {
 func (l *Listener) allowDatagram() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.overLocked() {
+		return false
+	}
 	if now := time.Now().Unix(); now != l.second {
 		l.second, l.datagrams = now, 0
 	}
@@ -254,7 +292,7 @@ func (l *Listener) accept(t net.Listener) {
 		}
 		source := addrOf(conn.RemoteAddr())
 		l.mu.Lock()
-		ok := l.ctx.Err() == nil && allowedPeer(source) && l.total < maxConns && l.conns[source] < maxConnsPerSource
+		ok := !l.overLocked() && allowedPeer(source) && l.total < maxConns && l.conns[source] < maxConnsPerSource
 		if ok {
 			l.total++
 			l.conns[source]++
@@ -294,7 +332,12 @@ func (l *Listener) reserve(source netip.Addr) string {
 			}
 		}
 	}
-	if open >= maxPending || l.answered >= maxExchanges || l.exchanges[source] >= maxPerSource {
+	if l.answered >= maxExchanges || l.exchanges[source] >= maxPerSource {
+		l.exhausted = true
+		l.notify()
+		return "host_busy"
+	}
+	if open >= maxPending {
 		return "host_busy"
 	}
 	l.answered++
@@ -318,7 +361,7 @@ func (l *Listener) add(r *pending) bool {
 			finished++
 		}
 	}
-	if open >= maxPending || l.ctx.Err() != nil {
+	if open >= maxPending || l.overLocked() {
 		return false
 	}
 	for i := 0; finished > maxFinished && i < len(l.requests); i++ {
@@ -502,7 +545,7 @@ func (l *Listener) Decide(id string, approve bool) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, r := range l.requests {
-		if r.ID != id || r.State != Waiting || r.decided || time.Now().After(r.Expires) || l.ctx.Err() != nil {
+		if r.ID != id || r.State != Waiting || r.decided || past(r.Expires) || l.overLocked() {
 			continue
 		}
 		r.decided = true
@@ -517,7 +560,19 @@ func (l *Listener) Decide(id string, approve bool) error {
 }
 
 // Listening reports whether the host can still be found.
-func (l *Listener) Listening() bool { return l.ctx.Err() == nil }
+func (l *Listener) Listening() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return !l.overLocked()
+}
+
+// Exhausted reports that a join was refused because too many have tried since
+// the host was switched on. Only switching off and on allows more.
+func (l *Listener) Exhausted() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.exhausted
+}
 
 // Close stops listening and refuses the requests still waiting. A pairing
 // already approved by both sides carries on.

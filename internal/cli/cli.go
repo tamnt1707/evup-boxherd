@@ -28,6 +28,8 @@ type IO struct {
 	ReadSecret func(ctx context.Context) (string, error)
 	// Interactive runs a program attached to the terminal.
 	Interactive func(ctx context.Context, name string, args ...string) error
+	// Discard drops what was typed and not read yet. Nil does nothing.
+	Discard func()
 }
 
 // System is the process's own terminal.
@@ -38,6 +40,7 @@ func System() IO {
 		InTTY: tty(os.Stdin), OutTTY: tty(os.Stdout), ErrTTY: tty(os.Stderr),
 		ReadSecret:  readSecret,
 		Interactive: interactive,
+		Discard:     func() { discardTerminalInput(int(os.Stdin.Fd())) },
 	}
 }
 

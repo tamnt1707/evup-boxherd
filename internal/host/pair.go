@@ -320,6 +320,15 @@ func (h *Host) accept(ctx context.Context, body []byte, address func(core.Client
 	if err != nil {
 		return "", err
 	}
+	// The ID comes from the first key the machine lists, which proves nothing: it
+	// may be another machine's public key. A recorded machine is only replaced by
+	// one that holds the key recorded for it.
+	for _, old := range all {
+		if old.ID == m.ID && old.HostKey != m.HostKey {
+			audit("pairing_refused", old.Alias, addr+" holds another host key")
+			return "", core.E("host_key_changed", "name", old.Alias)
+		}
+	}
 	m.LastSeen, m.Report = time.Now().UTC(), report
 	if err := h.Store.Put(m); err != nil {
 		return "", err

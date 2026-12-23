@@ -315,6 +315,7 @@
   "ui.find.other": "Hoặc không cần lời mời",
   "ui.find.start": "Cho máy mới tìm thấy máy chủ này",
   "ui.find.stop": "Dừng",
+  "ui.find.too_many": "Quá nhiều lần thử kết nối. Tắt rồi bật lại để cho phép tiếp.",
   "ui.request.title": "Một máy xin kết nối",
   "ui.request.from": "\"{name}\" ở {addr}",
   "ui.request.check": "Chỉ duyệt nếu máy đó hiện đúng mã này. Riêng cái tên không chứng minh đó là máy nào.",

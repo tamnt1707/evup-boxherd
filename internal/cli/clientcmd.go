@@ -151,11 +151,15 @@ func (a *app) joinFound(address, alias string) error {
 	return a.join(client.JoinOptions{
 		Address: address,
 		Alias:   alias,
-		Confirm: func(ctx context.Context, c client.Compare) error {
-			a.errorf("\n%s", a.style(a.ErrTTY, bold, a.p.T("cli.join.code", "code", spaced(c.Code))))
-			return a.ask(ctx, a.p.T("cli.join.match", "host", clean(c.Host)))
-		},
+		Confirm: a.compareCode,
 	})
+}
+
+// compareCode shows the code and asks whether the host shows the same one.
+func (a *app) compareCode(ctx context.Context, c client.Compare) error {
+	a.discard()
+	a.errorf("\n%s", a.style(a.ErrTTY, bold, a.p.T("cli.join.code", "code", spaced(c.Code))))
+	return a.ask(ctx, a.p.T("cli.join.match", "host", clean(c.Host)))
 }
 
 // spaced sets a six-digit code apart in two halves.

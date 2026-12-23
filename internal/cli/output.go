@@ -221,6 +221,17 @@ func (a *app) lines() <-chan string {
 	return ch
 }
 
+// discard drops what was typed before now, so that it cannot answer a question
+// that has not been asked yet. Use it just before showing what is asked about.
+func (a *app) discard() {
+	if a.reader != nil {
+		_, _ = a.reader.Discard(a.reader.Buffered())
+	}
+	if a.Discard != nil {
+		a.Discard()
+	}
+}
+
 func yesAnswer(line string) bool {
 	switch strings.ToLower(line) {
 	case "y", "yes", "c", "có":

@@ -52,7 +52,7 @@ describe('connect: hosts found on the network', () => {
     const { root, posted } = await connect({ state: 'idle' });
     await vi.waitFor(() => expect(root.textContent).toContain('10.0.0.6'));
     expect(root.textContent).toContain('10.0.0.5');
-    root.querySelector<HTMLButtonElement>('[data-key="host-h-2"] button')?.click();
+    root.querySelector<HTMLButtonElement>('[data-key="host-h-2-10.0.0.6"] button')?.click();
     await vi.waitFor(() =>
       expect(root.textContent).toContain(
         en['ui.connect.change_key_lan'].replace('{addrs}', '10.0.0.6'),

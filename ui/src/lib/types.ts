@@ -212,4 +212,6 @@ export interface Discovery {
   expires?: string;
   addresses: string[];
   requests: JoinRequest[];
+  /** A join was refused for the number of attempts since it was switched on. */
+  too_many?: boolean;
 }

@@ -28,6 +28,8 @@ type findView struct {
 	Expires   time.Time         `json:"expires,omitzero"`
 	Addresses []string          `json:"addresses"` // to type on a machine that does not list this host
 	Requests  []pairing.Request `json:"requests"`
+	// TooMany is set once a join was refused for the number of attempts.
+	TooMany bool `json:"too_many"`
 }
 
 func viewFind(l *pairing.Listener) findView {
@@ -37,7 +39,7 @@ func viewFind(l *pairing.Listener) findView {
 	}
 	v.Requests = l.Requests()
 	if v.On = l.Listening(); v.On {
-		v.Expires = l.Expires
+		v.Expires, v.TooMany = l.Expires, l.Exhausted()
 		for _, a := range l.Addrs {
 			switch {
 			case !a.Is4(): // too long to type, and every machine here has IPv4

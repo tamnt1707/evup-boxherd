@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -167,14 +166,17 @@ func Scan(ctx context.Context, o ScanOptions) []Found {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			probeUDP(ctx, p.Addr(), targets, o.Wait, add)
+			probeUDP(ctx, p.Addr(), p, targets, o.Wait, add)
 		}()
 	}
 	wg.Wait()
 	return merge(all, o.SkipID)
 }
 
-func probeUDP(ctx context.Context, from netip.Addr, targets []netip.AddrPort, wait time.Duration, add func(Found)) {
+// probeUDP asks from one local address and takes answers from its subnet only.
+func probeUDP(ctx context.Context, from netip.Addr, subnet netip.Prefix, targets []netip.AddrPort, wait time.Duration,
+	add func(Found),
+) {
 	conn, err := net.ListenUDP("udp4", net.UDPAddrFromAddrPort(netip.AddrPortFrom(from, 0)))
 	if err != nil {
 		return
@@ -194,7 +196,8 @@ func probeUDP(ctx context.Context, from netip.Addr, targets []netip.AddrPort, wa
 			return
 		}
 		var m message
-		if n > maxDatagram || !allowedPeer(peer.Addr()) || json.Unmarshal(buf[:n], &m) != nil || m.Info == nil {
+		if n > maxDatagram || !allowedPeer(peer.Addr()) || !subnet.Masked().Contains(peer.Addr().Unmap()) ||
+			json.Unmarshal(buf[:n], &m) != nil || m.Info == nil {
 			continue
 		}
 		info, ok := m.Info.clean()
@@ -206,8 +209,9 @@ func probeUDP(ctx context.Context, from netip.Addr, targets []netip.AddrPort, wa
 	}
 }
 
-// merge keeps one entry for each host ID, preferring Tailscale, then the lower
-// address, so that the list does not move between scans.
+// merge lists each address once. A host seen over Tailscale and at one local
+// address is one entry, the Tailscale one. Anything can claim a host ID, so
+// local addresses that share one all stay: none takes another's place.
 func merge(all []Found, skip string) []Found {
 	slices.SortFunc(all, func(a, b Found) int {
 		if a.Tailscale != b.Tailscale {
@@ -216,13 +220,23 @@ func merge(all []Found, skip string) []Found {
 			}
 			return 1
 		}
-		return strings.Compare(a.Addr+":"+strconv.Itoa(a.Port), b.Addr+":"+strconv.Itoa(b.Port))
+		return strings.Compare(Address(a.Addr, a.Port), Address(b.Addr, b.Port))
 	})
-	out := []Found{}
-	seen := map[string]bool{skip: true}
+	all = slices.CompactFunc(all, func(a, b Found) bool {
+		return a.Addr == b.Addr && a.Port == b.Port && a.HostID == b.HostID
+	})
+	tailscale, local := map[string]bool{}, map[string]int{}
 	for _, f := range all {
-		if !seen[f.HostID] && len(out) < maxHosts {
-			seen[f.HostID] = true
+		if f.Tailscale {
+			tailscale[f.HostID] = true
+		} else {
+			local[f.HostID]++
+		}
+	}
+	out := []Found{}
+	for _, f := range all {
+		paired := !f.Tailscale && tailscale[f.HostID] && local[f.HostID] == 1
+		if f.HostID != skip && !paired && len(out) < maxHosts {
 			out = append(out, f)
 		}
 	}

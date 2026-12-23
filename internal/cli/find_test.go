@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"boxherd/internal/cli"
+	"boxherd/internal/pairing"
 	"boxherd/internal/testenv"
 )
 
@@ -256,4 +258,72 @@ func TestListHosts(t *testing.T) {
 	if err != nil || !strings.Contains(string(stdout), `"host_id": "h-`) || !strings.Contains(string(stdout), `"addr": "127.0.0.1"`) {
 		t.Errorf("list: %v %s", err, stdout)
 	}
+}
+
+// A machine lists another machine's public host key before its own: the host
+// must not take it for that machine.
+func TestAClientCannotTakeOverARecordedMachine(t *testing.T) {
+	testenv.Home(t)
+	ok(t, "init")
+	victim := pair(t, "victim")
+	before := ok(t, "ls", "--json")
+	known, err := os.ReadFile(os.Getenv("BOXHERD_HOME") + "/known_hosts")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	attacker := testenv.NewClient(t)
+	own, err := os.ReadFile(attacker.HostKeyFile("ed25519"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs, err := os.ReadFile(victim.HostKeyFile("ed25519"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for kind, key := range map[string]string{"ed25519": string(theirs), "ecdsa": string(own)} {
+		if err := os.WriteFile(attacker.HostKeyFile(kind), []byte(key), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	code, done := invite(t)
+	stdout, stderr, exit := attacker.Boxherd("join", code, "--alias", "mallory", "--yes", "--json")
+	if exit == 0 || decode[errorReply](t, stdout).Error.Code != "host_key_changed" {
+		t.Errorf("join: %d %s%s", exit, stdout, stderr)
+	}
+	done()
+	machines := decode[[]machine](t, ok(t, "ls", "--json"))
+	if len(machines) != 1 || machines[0].Alias != "victim" || machines[0].Status != decode[[]machine](t, before)[0].Status {
+		t.Errorf("machines = %+v", machines)
+	}
+	if now, _ := os.ReadFile(os.Getenv("BOXHERD_HOME") + "/known_hosts"); string(now) != string(known) {
+		t.Errorf("known_hosts changed:\n%s\nwas\n%s", now, known)
+	}
+	if attacker.Read(".ssh", "authorized_keys") != "" {
+		t.Error("the refused client kept the host's key")
+	}
+}
+
+// exhaust uses up the exchanges one address may make, then tries once more.
+func exhaust(t *testing.T, address string) {
+	t.Helper()
+	for i := 0; i < 20; i++ {
+		o, err := pairing.Ask(context.Background(), address, "stranger")
+		if err != nil {
+			return
+		}
+		o.Close()
+		time.Sleep(30 * time.Millisecond) // until the host has let it go
+	}
+	t.Fatal("no end to the exchanges")
+}
+
+func TestAcceptSaysWhenTooManyHaveTried(t *testing.T) {
+	testenv.Home(t)
+	ok(t, "init")
+	a := accept(t)
+	exhaust(t, "127.0.0.1:"+a.port)
+	a.err.wait(t, `Too many attempts`)
+	a.out.wait(t, `"too_many_attempts":true`)
 }

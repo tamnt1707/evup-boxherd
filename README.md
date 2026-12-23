@@ -90,7 +90,11 @@ are the same. Nothing changes on the new machine before both have confirmed.
 - The codes come from an X25519 key exchange in which the new machine commits to
   its key first, so someone in between cannot make both codes equal except by
   luck. Requests are limited (one per address, three in all, 2 minutes each, 30
-  per switch-on), which keeps that chance near 30 in a million.
+  per switch-on), which keeps that chance near 30 in a million. When they run
+  out, the host says so: switch off and on again.
+- A probe answer from outside the local subnet is ignored. A host seen over
+  Tailscale and at one local address is listed once; two local addresses that
+  claim the same host are both listed.
 - When the pairing goes over the local network, the host's key is also accepted
   from that network's subnet, and the host records the machine as `<name>.local`
   when that leads to it, else by its address. Host keys stay pinned. On a

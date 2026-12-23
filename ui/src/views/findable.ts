@@ -4,7 +4,7 @@ import { countdown } from '../lib/format';
 import { errorText, t } from '../lib/i18n';
 import type { Discovery, JoinRequest } from '../lib/types';
 import { Action, type App } from '../lib/view';
-import { button, errorNotice, keyedDialog, notice, pairingCode } from '../lib/widgets';
+import { button, errorNotice, keyedDialog, notice, pairingCode, warning } from '../lib/widgets';
 
 const off: Discovery = { on: false, addresses: [], requests: [] };
 const open = (r: JoinRequest) => r.state === 'waiting' || r.state === 'approved';
@@ -144,6 +144,7 @@ export class Findable {
     const s = this.state;
     if (!s.on) return [];
     return [
+      s.too_many === true && warning('too-many', t('ui.find.too_many')),
       h('p', { 'data-key': 'how' }, t('ui.find.instructions', { name: this.app.state.name ?? '' })),
       s.addresses.length > 0 &&
         h(

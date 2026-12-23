@@ -265,5 +265,6 @@
   "cli.accept.gone": "\"{name}\" is no longer waiting.",
   "cli.accept.ready": "This host can be found as \"{name}\" for {time}. On the new machine run `boxherd join`. Ctrl-C stops.",
   "cli.accept.rejected": "Rejected.",
-  "cli.accept.request": "\"{name}\" at {addr} asks to join."
+  "cli.accept.request": "\"{name}\" at {addr} asks to join.",
+  "cli.accept.too_many": "Too many attempts to join. Stop (Ctrl-C) and run `boxherd accept` again to allow more."
 }

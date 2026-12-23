@@ -303,8 +303,11 @@ expect "$out" '"name": "hostbox"'
 expect "$out" "\"addr\": \"$subnet.10\""
 on_terminal "$client" dev join "boxherd join --alias found"
 seen c join.out "Number, or the host"
-c 'echo 1 >> join.in'
+# A "y" typed before the code is on screen must not confirm it.
+c 'printf "1\ny\n" >> join.in'
 seen c join.out "Join it?"
+sleep 1
+refute "$(c 'cat join.out')" "Waiting for the host"
 seen h accept.out "Approve it?"
 mine=$(c 'sed -n "s/.*Code: \([0-9]* [0-9]*\).*/\1/p" join.out')
 [ -n "$mine" ] || fail "no code on the client: $(c 'cat join.out')"

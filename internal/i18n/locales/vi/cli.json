@@ -265,5 +265,6 @@
   "cli.accept.gone": "\"{name}\" không còn chờ nữa.",
   "cli.accept.ready": "Máy chủ này được tìm thấy với tên \"{name}\" trong {time}. Trên máy mới, chạy `boxherd join`. Ctrl-C để dừng.",
   "cli.accept.rejected": "Đã từ chối.",
-  "cli.accept.request": "\"{name}\" ở {addr} xin kết nối."
+  "cli.accept.request": "\"{name}\" ở {addr} xin kết nối.",
+  "cli.accept.too_many": "Quá nhiều lần thử kết nối. Dừng (Ctrl-C) rồi chạy lại `boxherd accept` để cho phép tiếp."
 }
