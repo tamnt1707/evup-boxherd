@@ -5,18 +5,31 @@ The spec is `HANDOFF.md`. Read this file first, then `README.md`.
 ## Done
 
 - V1, build steps 1-5: CLI, pairing, setup, jobs, keep-awake, monitoring (status, latency, CPU, RAM, disk), web UI in English and Vietnamese with light and dark themes.
-- Code: `cmd/`, `internal/{core,client,host,cli,web,i18n}`, `ui/`, `test/e2e/`.
+- Code: `cmd/`, `internal/{core,client,host,cli,web,i18n}`, `ui/`, `app/`, `test/e2e/`.
 - Locales: `internal/i18n/locales/{en,vi}/{cli,ui}.json`.
-- An independent security review was run; its 11 main findings, low items and gaps were then fixed with regression tests.
-- After those fixes, the fixing agent reported `make check`, `make e2e` (Docker) and `make test-docker` passing.
-- Re-checked by the coordinating session after the fixes: `make check` (lint 0 issues, 66 UI tests) and `make e2e` pass, and two real Claude Code 2.1.356 turns through the job runner work (the second remembered the first).
+- An independent security review of V1 was run; its 11 main findings, low items and gaps were then fixed with regression tests. The work below has not had one.
+- Two real Claude Code 2.1.356 turns through the job runner worked (the second remembered the first).
+- Since V1 (plans in `docs/superpowers/plans/`):
+  - Mac app (`make app`): the web UI in its own window.
+  - `make dmg`: a drag-and-drop installer for this Mac's architecture; "Get a token" in Settings opens `claude setup-token` in a terminal.
+  - macOS look: system colors, font and control sizes; in the app, an inset title bar and a translucent sidebar.
+  - Dual role: a machine may be a host and the client of one other host. Separate tokens (`claude-token`, `client-claude-token`); old configurations are converted when read.
+- The repository is on GitHub (`origin`: `tamnt1707/evup-boxherd`) and CI runs on push to `main`. One run failed only because no macOS runner was assigned.
+- Last local check, after the dual role: `make check` (lint 0 issues, 130 UI tests), `make e2e`, `make app` and `make app-check` pass.
+
+## Not verified yet
+
+- Real machines (HANDOFF section 12): a Mac and a Linux box over Tailscale: join, Remote Login, LaunchAgent, systemd user service, `systemd-inhibit`, `setup` with a real `claude setup-token`.
+- Dual role: only containers, tests and the demo UI. Not tried on two real machines that manage each other, or on the owner's existing install.
+- Mac app: the window itself after the macOS restyle (dragging, double-click to zoom, traffic lights, translucency over a bright desktop); pairing this Mac from the app.
+- `.dmg`: not rebuilt after the dual role; installing on another Mac and the Gatekeeper "Open Anyway" steps.
+- "Get a token" opening a real terminal, on macOS and on Linux desktops.
+- The UI in Safari and Firefox; the redirect-file launch.
 
 ## Next
 
-1. Try on real machines (HANDOFF section 12): a Mac and a Linux box over Tailscale: join, Remote Login, LaunchAgent, systemd user service, `systemd-inhibit`, `setup` with a real `claude setup-token`.
-2. Open the UI in a real browser (Safari, Firefox); the redirect-file launch is untested.
-3. CI has never run; there is no git remote.
-4. After V1: MCP server, approvals in the UI, Windows.
+1. The items above.
+2. After V1: MCP server, approvals in the UI, Windows.
 
 ## Known limits
 
@@ -25,6 +38,8 @@ The spec is `HANDOFF.md`. Read this file first, then `README.md`.
 - The SSH alias conflict check ignores `Match` blocks, wildcards and `/etc/ssh/ssh_config`.
 - After logging in by hand on a client, run `boxherd setup` again to clear a rejected-login mark.
 - A client that uses `CLAUDE_CONFIG_DIR` profiles looks logged out over SSH; use the shared token.
+- A machine cannot give up the host role, and has at most one host above it.
+- A boxherd older than the dual role does not understand a converted `config.json`: it reads the machine as having no role, and choosing one there would replace the host ID or drop the pairing. Quit old `boxherd ui` and app processes after updating. A host's file is converted only when something next saves it.
 
 ## Working rules from the owner
 
@@ -32,4 +47,5 @@ The spec is `HANDOFF.md`. Read this file first, then `README.md`.
 - Coding is delegated to Sonnet 5.6 agents; the main session coordinates and verifies.
 - Test real connections with Docker.
 - Clean, formatted, linted, tested code; UI friendly; Linux and macOS.
+- Rebuild `bin/Boxherd.app` (`make app`) after finishing a change.
 - On the owner's Mac: do not touch the real `~/.ssh` or `~/.boxherd`, and do not run `sudo` or `launchctl` in tests.
