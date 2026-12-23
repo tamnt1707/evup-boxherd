@@ -188,6 +188,9 @@ make test-docker  # go test -race on Linux
 make lint-docker  # golangci-lint on Linux
 ```
 
+GitHub Actions only builds and releases (push a `v*` tag to publish the binaries
+and the `.dmg`), so run `make check` and `make e2e` before pushing.
+
 Tests use temporary home directories and set `BOXHERD_NO_SERVICE=1`, so they
 never touch your `~/.ssh`, `~/.boxherd` or service manager.
 

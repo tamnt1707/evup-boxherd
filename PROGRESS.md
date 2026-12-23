@@ -14,7 +14,7 @@ The spec is `HANDOFF.md`. Read this file first, then `README.md`.
   - `make dmg`: a drag-and-drop installer for this Mac's architecture; "Get a token" in Settings opens `claude setup-token` in a terminal.
   - macOS look: system colors, font and control sizes; in the app, an inset title bar and a translucent sidebar.
   - Dual role: a machine may be a host and the client of one other host. Separate tokens (`claude-token`, `client-claude-token`); old configurations are converted when read.
-- The repository is on GitHub (`origin`: `tamnt1707/evup-boxherd`) and CI runs on push to `main`. One run failed only because no macOS runner was assigned.
+- The repository is on GitHub (`origin`: `tamnt1707/evup-boxherd`). GitHub Actions only builds (push to `main`) and releases (a `v*` tag: binaries and the `.dmg`). Tests and lint run locally: `make check`, `make e2e`. The release job has never run.
 - Last local check, after the dual role: `make check` (lint 0 issues, 130 UI tests), `make e2e`, `make app` and `make app-check` pass.
 
 ## Not verified yet
