@@ -5,7 +5,7 @@ import { errorText, t, type UiKey } from '../lib/i18n';
 import type { AwakeMode, ClientView, JoinPlan, JoinView } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
 import {
-  awakeSelect,
+  awakeGroup,
   button,
   confirmDialog,
   errorNotice,
@@ -61,7 +61,7 @@ export function connectView(app: App): View {
   const inviteForm = () =>
     h(
       'section',
-      { class: 'card stack', 'data-key': 'invite' },
+      { class: 'box pad', 'data-key': 'invite' },
       form(
         reviewChanges,
         field(
@@ -91,7 +91,7 @@ export function connectView(app: App): View {
   const changes = (p: JoinPlan) =>
     h(
       'section',
-      { class: 'card stack', 'data-key': 'changes' },
+      { class: 'box pad stack', 'data-key': 'changes' },
       h('h2', {}, t('ui.connect.changes')),
       h(
         'ul',
@@ -142,7 +142,7 @@ export function connectView(app: App): View {
     const at = stages.indexOf(current);
     return h(
       'section',
-      { class: 'card stack', 'data-key': 'progress' },
+      { class: 'box pad stack', 'data-key': 'progress' },
       h('h2', {}, t('ui.connect.progress')),
       h(
         'ol',
@@ -189,7 +189,25 @@ export function connectView(app: App): View {
   const failure = (): Child =>
     join.state === 'error' && join.error && notice('error', errorText(join.error));
 
-  const fact = (label: UiKey, value: Child) => [h('dt', {}, t(label)), h('dd', {}, value)];
+  const fact = (label: UiKey, value: Child) =>
+    h(
+      'div',
+      { class: 'line', 'data-key': label },
+      h('span', {}, t(label)),
+      h('span', { class: 'muted' }, value),
+    );
+
+  const setAwake = (mode: AwakeMode) => {
+    chosen = mode;
+    void action.run(async () => {
+      try {
+        await put('/api/client/awake', { mode });
+        await load();
+      } finally {
+        chosen = undefined;
+      }
+    });
+  };
 
   const paired = (v: ClientView) => {
     const report = v.report;
@@ -200,11 +218,11 @@ export function connectView(app: App): View {
       warning && notice('warn', errorText(warning)),
       h(
         'section',
-        { class: 'card stack', 'data-key': 'status' },
+        { class: 'section', 'data-key': 'status' },
         h('h2', {}, t('ui.client.paired', { addr: v.host_addr })),
         h(
-          'dl',
-          { class: 'facts' },
+          'div',
+          { class: 'box' },
           fact('ui.client.name', v.alias),
           fact('ui.client.ssh', t(v.ssh_on ? 'ui.client.on' : 'ui.client.off')),
           fact(
@@ -219,56 +237,53 @@ export function connectView(app: App): View {
             'ui.claude.login',
             t(report?.logged_in ? 'ui.claude.logged_in' : 'ui.claude.logged_out'),
           ),
-        ),
-        h(
-          'div',
-          { class: 'row' },
-          h('label', { for: 'awake' }, t('ui.awake.label')),
-          awakeSelect(
-            chosen ?? v.awake,
-            (mode) => {
-              chosen = mode;
-              void action.run(async () => {
-                try {
-                  await put('/api/client/awake', { mode });
-                  await load();
-                } finally {
-                  chosen = undefined;
-                }
-              });
-            },
-            { id: 'awake', disabled: action.busy },
+          h(
+            'div',
+            { class: 'line', 'data-key': 'awake' },
+            h('span', {}, t('ui.awake.label')),
+            awakeGroup(chosen ?? v.awake, setAwake, action.busy),
+          ),
+          h(
+            'div',
+            { class: 'pad stack-sm', 'data-key': 'limits' },
+            report?.awake_error &&
+              notice('warn', t('ui.awake.refused', { detail: report.awake_error })),
+            h('p', { class: 'small muted' }, t('ui.awake.limits')),
           ),
         ),
-        report?.awake_error &&
-          notice('warn', t('ui.awake.refused', { detail: report.awake_error })),
-        h('p', { class: 'small muted' }, t('ui.awake.limits')),
       ),
       h(
         'section',
-        { class: 'card stack', 'data-key': 'jobs' },
+        { class: 'section', 'data-key': 'jobs' },
         h('h2', {}, t('ui.client.jobs')),
-        running.length === 0
-          ? h('p', { class: 'muted' }, t('ui.client.no_jobs'))
-          : h(
-              'ul',
-              { class: 'list' },
-              running.map((j) =>
-                h(
-                  'li',
-                  { 'data-key': j.name },
-                  h('strong', {}, j.name),
-                  ' · ',
-                  t('ui.machine.running_for', { duration: since(j.started) }),
+        h(
+          'div',
+          { class: 'box' },
+          running.length === 0
+            ? h('p', { class: 'pad muted' }, t('ui.client.no_jobs'))
+            : h(
+                'ul',
+                { class: 'lines' },
+                running.map((j) =>
+                  h(
+                    'li',
+                    { class: 'line', 'data-key': j.name },
+                    h('strong', {}, j.name),
+                    h(
+                      'span',
+                      { class: 'muted' },
+                      t('ui.machine.running_for', { duration: since(j.started) }),
+                    ),
+                  ),
                 ),
               ),
-            ),
+        ),
       ),
       h(
         'section',
-        { class: 'card stack', 'data-key': 'disconnect' },
+        { class: 'section', 'data-key': 'disconnect' },
         h('h2', {}, t('ui.client.disconnect')),
-        h('p', {}, t('ui.client.disconnect_body')),
+        h('p', { class: 'muted' }, t('ui.client.disconnect_body')),
         errorNotice(action.error),
         h(
           'div',
@@ -322,7 +337,7 @@ export function connectView(app: App): View {
     render: () => [
       h(
         'div',
-        { class: 'stack narrow' },
+        { class: 'page stack' },
         h('h1', {}, t(view?.paired ? 'ui.client.title' : 'ui.connect.title')),
         !view ? spinner() : view.paired && join.state !== 'running' ? paired(view) : unpaired(),
       ),

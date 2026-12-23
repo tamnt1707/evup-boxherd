@@ -52,7 +52,7 @@ export function jobView(app: App, name: string): View {
         h('summary', {}, t('ui.job.activity')),
         h(
           'ul',
-          { class: 'list activity' },
+          { class: 'list-plain activity' },
           found.map((s) =>
             h(
               'li',

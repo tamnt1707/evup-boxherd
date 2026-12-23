@@ -184,20 +184,6 @@ export function select(
   );
 }
 
-export function awakeSelect(
-  mode: AwakeMode,
-  onchange: (mode: AwakeMode) => void,
-  props: Props = {},
-): HTMLElement {
-  const modes: AwakeMode[] = ['off', 'jobs', 'always'];
-  return select(
-    mode,
-    modes.map((m) => [m, t(`ui.awake.${m}`)]),
-    (v) => onchange(v as AwakeMode),
-    props,
-  );
-}
-
 /** Keep awake as three buttons side by side. */
 export function awakeGroup(
   mode: AwakeMode,
@@ -205,13 +191,30 @@ export function awakeGroup(
   disabled: boolean,
 ): HTMLElement {
   const modes: AwakeMode[] = ['off', 'jobs', 'always'];
+  return segmented(
+    t('ui.awake.label'),
+    modes.map((m) => [m, t(`ui.awake.${m}`)]),
+    mode,
+    onchange,
+    disabled,
+  );
+}
+
+/** One choice out of a few, as buttons side by side. */
+export function segmented<T extends string>(
+  label: string,
+  options: [T, string][],
+  value: T,
+  onchange: (value: T) => void,
+  disabled = false,
+): HTMLElement {
   return h(
     'div',
-    { class: 'seg', role: 'group', 'aria-label': t('ui.awake.label') },
-    modes.map((m) =>
-      button(t(`ui.awake.${m}`), () => m !== mode && onchange(m), {
-        'aria-pressed': m === mode ? 'true' : 'false',
-        'data-key': m,
+    { class: 'seg', role: 'group', 'aria-label': label },
+    options.map(([v, text]) =>
+      button(text, () => v !== value && onchange(v), {
+        'aria-pressed': v === value ? 'true' : 'false',
+        'data-key': v,
         disabled,
       }),
     ),

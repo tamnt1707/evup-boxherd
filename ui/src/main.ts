@@ -151,7 +151,7 @@ function page(): Node[] {
         { id: 'main' },
         h(
           'div',
-          { class: 'card stack narrow' },
+          { class: 'box pad page stack' },
           h('h1', {}, t('ui.app.unauthorized_title')),
           h('p', {}, t('ui.app.unauthorized_body')),
         ),

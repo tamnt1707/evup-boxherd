@@ -175,39 +175,27 @@ main:only-child {
   gap: 0.5rem 0.75rem;
 }
 
-.between {
-  justify-content: space-between;
-}
-
-.narrow {
+.page {
   max-width: 40rem;
   width: 100%;
   margin-inline: auto;
 }
 
-.grid {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+.role button {
+  align-self: flex-start;
 }
 
-.columns {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
-  align-items: start;
-}
-
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 0.625rem;
-  padding: 0.875rem;
-  min-width: 0;
+.line select {
+  width: auto;
+  max-width: 100%;
 }
 
 .muted {
   color: var(--muted-foreground);
+}
+
+.between {
+  justify-content: space-between;
 }
 
 .small {
@@ -317,6 +305,19 @@ main:only-child {
   stroke-width: 1.5;
 }
 
+/* In a narrow column the bar goes under its label and value. */
+@container (max-width: 26rem) {
+  .meter-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.375rem 0.75rem;
+  }
+
+  .meter-row .meter {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 /* List and detail */
 
 main.split {
@@ -358,6 +359,7 @@ main.split > .notice {
 .pane-detail {
   overflow: auto;
   padding: 1rem 1.75rem 2.5rem;
+  container-type: inline-size;
 }
 
 .head {
@@ -645,27 +647,12 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Lists */
+/* Conversation */
 
-.list {
+.list-plain {
   list-style: none;
-  padding: 0;
   margin: 0;
-}
-
-.list > li {
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--border);
-}
-
-.list > li:first-child {
-  border-top: 0;
-}
-
-.clamp {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  padding: 0;
 }
 
 .turn {
@@ -754,36 +741,10 @@ dialog::backdrop {
   }
 }
 
-.role {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.role button {
-  margin-top: auto;
-}
-
-@media (max-width: 30rem) {
-  .facts {
-    grid-template-columns: 1fr;
-  }
-}
-
 .stack-xs {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-}
-
-.list-plain {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.grid.list-plain {
-  align-items: stretch;
 }
 
 @media (max-width: 1000px) {
@@ -864,15 +825,5 @@ dialog::backdrop {
 
   .back {
     display: inline-block;
-  }
-
-  .meter-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.375rem 0.75rem;
-  }
-
-  .meter-row .meter {
-    grid-column: 1 / -1;
-    grid-row: 2;
   }
 }

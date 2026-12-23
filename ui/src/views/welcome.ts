@@ -17,7 +17,7 @@ export function welcomeView(app: App): View {
     render: () => [
       h(
         'div',
-        { class: 'stack narrow' },
+        { class: 'page stack' },
         h('h1', {}, t('ui.role.title')),
         h('p', { class: 'muted' }, t('ui.role.intro')),
         notice(
@@ -28,10 +28,10 @@ export function welcomeView(app: App): View {
         errorNotice(choose.error),
         h(
           'div',
-          { class: 'grid' },
+          { class: 'stack' },
           h(
             'section',
-            { class: 'card role' },
+            { class: 'box pad stack role' },
             h('h2', {}, t('ui.role.host_title')),
             h('p', { class: 'muted' }, t('ui.role.host_body')),
             button(t('ui.role.host_action'), becomeHost, {
@@ -41,7 +41,7 @@ export function welcomeView(app: App): View {
           ),
           h(
             'section',
-            { class: 'card role' },
+            { class: 'box pad stack role' },
             h('h2', {}, t('ui.role.client_title')),
             h('p', { class: 'muted' }, t('ui.role.client_body')),
             button(t('ui.role.client_action'), () => app.navigate('#/connect')),
