@@ -54,6 +54,15 @@ func signer() (ssh.Signer, error) {
 // ShellQuote makes s a single argument of a POSIX shell.
 func ShellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
+// sshNetwork is how to reach a client at addr. A .local name also resolves to
+// IPv6, but the client lets the host's key in from IPv4 addresses only.
+func sshNetwork(addr string) string {
+	if strings.HasSuffix(addr, ".local") {
+		return "tcp4"
+	}
+	return "tcp"
+}
+
 func dialSSH(ctx context.Context, m *Machine) (*ssh.Client, error) {
 	s, err := signer()
 	if err != nil {
@@ -71,7 +80,7 @@ func dialSSH(ctx context.Context, m *Machine) (*ssh.Client, error) {
 		HostKeyCallback: ssh.FixedHostKey(pinned), HostKeyAlgorithms: algos, Timeout: 8 * time.Second}
 	addr := net.JoinHostPort(m.Addr, strconv.Itoa(m.Port))
 	d := net.Dialer{Timeout: cfg.Timeout}
-	conn, err := d.DialContext(ctx, "tcp", addr)
+	conn, err := d.DialContext(ctx, sshNetwork(m.Addr), addr)
 	if err != nil {
 		return nil, core.E("offline", "name", m.Alias)
 	}
@@ -240,6 +249,9 @@ func writeSSHConfig(machines []*Machine) error {
 		}
 		fmt.Fprintf(&cfg, "\nHost %s\n  HostName %s\n  Port %d\n  User %s\n  IdentityFile \"%s\"\n  IdentitiesOnly yes\n  HostKeyAlias %s\n  UserKnownHostsFile \"%s\"\n  StrictHostKeyChecking yes\n",
 			m.Alias, m.Addr, m.Port, m.User, keyPath(), knownHostAlias(m), core.Path("known_hosts"))
+		if sshNetwork(m.Addr) == "tcp4" {
+			cfg.WriteString("  AddressFamily inet\n")
+		}
 		fmt.Fprintf(&known, "%s %s\n", knownHostAlias(m), m.HostKey)
 	}
 	if err := core.WriteFile(core.Path("known_hosts"), []byte(known.String()), 0o600); err != nil {

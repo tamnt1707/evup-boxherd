@@ -55,3 +55,15 @@ func TestParseClientDropsABadLocalName(t *testing.T) {
 		t.Errorf("%q %v", c.LocalName, err)
 	}
 }
+
+// A machine kept by its .local name is let in from IPv4 addresses only, so the
+// host must not reach it over IPv6, which such a name also resolves to.
+func TestLocalNamesAreReachedOverIPv4(t *testing.T) {
+	for addr, want := range map[string]string{
+		"mini.local": "tcp4", "100.64.0.2": "tcp", "192.168.7.20": "tcp", "fd7a::1": "tcp",
+	} {
+		if got := sshNetwork(addr); got != want {
+			t.Errorf("sshNetwork(%q) = %q, want %q", addr, got, want)
+		}
+	}
+}

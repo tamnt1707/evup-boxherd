@@ -213,6 +213,7 @@ func TestSSHConfig(t *testing.T) {
 	// A damaged entry is left out instead of breaking every ssh command.
 	put(t, h, Machine{ID: "2", Alias: "tab", Addr: "100.64.0.3", Port: 22, User: "a\tb", HostKey: key})
 	put(t, h, Machine{ID: "3", Alias: "inject", Addr: "x\n  ProxyCommand sh", Port: 22, User: "me", HostKey: key})
+	put(t, h, Machine{ID: "5", Alias: "named", Addr: "named.local", Port: 22, User: "me", HostKey: key})
 	put(t, h, Machine{ID: "4", Alias: "keyline", Addr: "100.64.0.4", Port: 22, User: "me", HostKey: key + "\nother " + key})
 	if err := h.syncSSHConfig(); err != nil {
 		t.Fatal(err)
@@ -226,11 +227,15 @@ func TestSSHConfig(t *testing.T) {
 			t.Errorf("config lacks %q:\n%s", want, config)
 		}
 	}
-	if strings.Count(string(config), "\nHost ") != 1 {
+	// Only a .local name is held to IPv4.
+	if strings.Count(string(config), "AddressFamily inet\n") != 1 || !strings.Contains(string(config), "HostName named.local") {
+		t.Errorf("IPv4 rule:\n%s", config)
+	}
+	if strings.Count(string(config), "\nHost ") != 2 {
 		t.Errorf("unsafe entries were written:\n%s", config)
 	}
 	known, err := os.ReadFile(core.Path("known_hosts"))
-	if err != nil || string(known) != "boxherd-ab-c "+key+"\n" {
+	if err != nil || !strings.Contains(string(known), "boxherd-ab-c "+key+"\n") || strings.Count(string(known), "\n") != 2 {
 		t.Errorf("known_hosts = %q, %v", known, err)
 	}
 }
