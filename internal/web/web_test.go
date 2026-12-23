@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -48,6 +49,13 @@ func fakeSystem() system {
 		findClaude: func() string { return "/fake/claude" },
 		// Tests must not open a window on the machine that runs them.
 		openTerminal: func(string) error { return nil },
+		// Nor touch the real command; isolate has moved HOME.
+		cli: commandSystem{
+			link:   filepath.Join(os.Getenv("HOME"), "usr", "bin", "boxherd"),
+			exe:    os.Executable,
+			dialog: func() bool { return true },
+			goos:   runtime.GOOS,
+		},
 	}
 }
 

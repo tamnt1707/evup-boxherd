@@ -29,6 +29,15 @@ export interface AppState extends Roles {
   host_addr: string;
   /** How Claude Desktop connects to this machine; only on a host. */
   mcp?: { config: string; file: string };
+  command?: CommandState;
+}
+
+/** The boxherd command on PATH. */
+export interface CommandState {
+  state: 'none' | 'installed' | 'self' | 'link' | 'file' | 'unavailable';
+  path: string;
+  target?: string;
+  shadow?: string;
 }
 
 export interface Metrics {

@@ -28,8 +28,17 @@ func TestWantsWindow(t *testing.T) {
 		{[]string{"mcp"}, false}, // Claude Desktop starts it this way
 		{[]string{"--help"}, false},
 	} {
-		if got := wantsWindow(tc.args); got != tc.want {
+		if got := wantsWindow("/Applications/Boxherd.app/Contents/MacOS/Boxherd", tc.args); got != tc.want {
 			t.Errorf("wantsWindow(%q) = %v, want %v", tc.args, got, tc.want)
+		}
+	}
+}
+
+// Typed in a terminal, "boxherd" alone prints the help instead of a window.
+func TestRunAsTheCommand(t *testing.T) {
+	for _, name := range []string{"boxherd", "/usr/local/bin/boxherd"} {
+		if wantsWindow(name, nil) {
+			t.Errorf("%s opens a window", name)
 		}
 	}
 }

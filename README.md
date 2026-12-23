@@ -144,6 +144,10 @@ first time. Open Boxherd once, dismiss the warning, then go to **System Settings
 → Privacy & Security** and choose **Open Anyway**.
 
 - The app uses your real `~/.boxherd`, the same as the `boxherd` command.
+- **Settings → Command line** puts `boxherd` at `/usr/local/bin/boxherd`, as a
+  link to the program in the app, so updating the app updates the command. It
+  asks for an administrator password only when it has to, and never overwrites a
+  file. Move the app to Applications first.
 - Closing the window quits the app. Jobs on your machines keep running.
 - Run with arguments, the binary inside is the `boxherd` command. Pairing this
   Mac as a client records the path of that binary, so do not move the app

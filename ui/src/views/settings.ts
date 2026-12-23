@@ -1,7 +1,7 @@
-import { post, put } from '../lib/api';
+import { del, post, put } from '../lib/api';
 import { h } from '../lib/dom';
-import { t } from '../lib/i18n';
-import type { Lang, Theme } from '../lib/types';
+import { t, type UiKey } from '../lib/i18n';
+import type { CommandState, Lang, Theme } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
 import {
   button,
@@ -20,6 +20,9 @@ export function settingsView(app: App): View {
   const secret = new Action(app);
   const terminal = new Action(app);
   const role = new Action(app);
+  const install = new Action(app);
+  // What to run by hand, when this machine cannot ask for the password.
+  let manual: string | undefined;
   let launch: { opened: boolean; command: string } | undefined;
   // The text last put on the clipboard, so that only its button says so.
   let copied = '';
@@ -91,6 +94,70 @@ export function settingsView(app: App): View {
       },
       codeRow('mcp-config', config),
     );
+
+  const changeCommand = (request: () => Promise<{ manual?: string }>) =>
+    void install.run(async () => {
+      manual = undefined;
+      copied = '';
+      try {
+        manual = (await request()).manual;
+      } finally {
+        // Also after a failure: the state may no longer be what was shown.
+        await app.reload();
+      }
+    });
+
+  const commandLine = ({ state, path, target = '', shadow }: CommandState) => {
+    const installed = state === 'installed' || state === 'self';
+    const action = (
+      label: UiKey,
+      request: () => Promise<{ manual?: string }>,
+      props: { class?: string } = {},
+    ) => button(t(label), () => changeCommand(request), { ...props, disabled: install.busy });
+    const set = (replace: boolean) => () => post<{ manual?: string }>('/api/command', { replace });
+    return group(
+      'command',
+      {
+        title: t('ui.settings.command'),
+        footer: [
+          h('p', {}, t('ui.settings.command_hint', { path })),
+          state === 'self' && h('p', {}, t('ui.settings.command_self', { path })),
+          state === 'link' && h('p', {}, t('ui.settings.command_link', { path, target })),
+          state === 'file' && h('p', {}, t('ui.settings.command_file', { path })),
+          state === 'unavailable' && h('p', {}, t('ui.settings.command_unavailable')),
+          shadow && warning('shadow', t('ui.settings.command_shadow', { shadow })),
+          errorNotice(install.error),
+        ],
+      },
+      row(
+        'command-state',
+        h('span', {}, t('ui.settings.command_name')),
+        h(
+          'span',
+          { class: installed ? 'state on' : 'state' },
+          h('span', { class: 'dot', 'aria-hidden': 'true' }),
+          t(
+            installed
+              ? 'ui.settings.command_installed'
+              : state === 'link' || state === 'file'
+                ? 'ui.settings.command_other'
+                : 'ui.settings.command_none',
+          ),
+        ),
+        state === 'none' && action('ui.settings.command_install', set(false)),
+        state === 'link' && action('ui.settings.command_replace', set(true)),
+        state === 'installed' &&
+          action('ui.settings.command_remove', () => del('/api/command'), { class: 'danger' }),
+      ),
+      manual &&
+        h(
+          'p',
+          { class: 'pad', role: 'status', 'data-key': 'command-next' },
+          t('ui.settings.command_manual'),
+        ),
+      manual && codeRow('command-manual', manual),
+    );
+  };
 
   const claude = () =>
     group(
@@ -217,6 +284,7 @@ export function settingsView(app: App): View {
         app.state.is_client && !app.state.is_host && hostToo(),
         app.state.is_host && claude(),
         app.state.mcp && claudeDesktop(app.state.mcp),
+        app.state.command && commandLine(app.state.command),
         h('p', { class: 'version' }, t('ui.settings.about', { version: app.state.version })),
       ),
     ],

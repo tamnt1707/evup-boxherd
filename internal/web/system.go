@@ -33,9 +33,18 @@ func elevate(ctx context.Context, command string) error {
 	name, args := elevateCommand(runtime.GOOS, command)
 	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
 	if err != nil {
-		return core.E("elevate_failed", "detail", strings.TrimSpace(string(out)))
+		return elevateError(string(out))
 	}
 	return nil
+}
+
+// elevateError tells a dialog the person closed from a command that failed.
+func elevateError(out string) *core.Error {
+	// What osascript and pkexec say when the dialog is cancelled.
+	if strings.Contains(out, "(-128)") || strings.Contains(out, "Request dismissed") {
+		return core.E("elevate_cancelled")
+	}
+	return core.E("elevate_failed", "detail", strings.TrimSpace(out))
 }
 
 // setupTokenCommand is what the Get a token button runs, and what the UI shows

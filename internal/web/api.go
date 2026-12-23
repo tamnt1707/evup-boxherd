@@ -61,6 +61,9 @@ func (s *server) api() http.Handler {
 	handle("POST /api/jobs/{name}/reply", s.postReply)
 	handle("POST /api/jobs/{name}/stop", s.postStop)
 
+	handle("POST /api/command", s.postCommand)
+	handle("DELETE /api/command", s.deleteCommand)
+
 	handle("GET /api/client", s.getClient)
 	handle("PUT /api/client/awake", s.putClientAwake)
 	handle("POST /api/client/leave", s.postLeave)
@@ -151,6 +154,8 @@ type stateView struct {
 	HostAddr   string `json:"host_addr"`
 	// MCP is how Claude Desktop connects to this machine; only a host has it.
 	MCP *mcpView `json:"mcp,omitempty"`
+	// Command is the boxherd command on PATH.
+	Command *commandView `json:"command,omitempty"`
 }
 
 func (s *server) getState(*http.Request) (any, error) {
@@ -164,6 +169,9 @@ func (s *server) getState(*http.Request) (any, error) {
 	}
 	if u, err := user.Current(); err == nil {
 		v.User = u.Username
+	}
+	if command, _, err := s.sys.cli.inspect(); err == nil {
+		v.Command = &command
 	}
 	if exe, err := os.Executable(); err == nil && cfg.IsHost() {
 		// Claude Desktop does not inherit this process's environment.

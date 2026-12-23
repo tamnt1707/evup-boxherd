@@ -47,6 +47,7 @@ type system struct {
 	systemLang   func() string
 	findClaude   func() string
 	openTerminal func(claude string) error
+	cli          commandSystem
 }
 
 func realSystem() system {
@@ -59,6 +60,7 @@ func realSystem() system {
 		systemLang:   i18n.Detect,
 		findClaude:   client.FindClaude,
 		openTerminal: openTerminal,
+		cli:          realCommandSystem(),
 	}
 }
 
@@ -72,6 +74,8 @@ type server struct {
 
 	mu   sync.Mutex // guards host and config writes
 	host *host.Host
+	// One change to the command at a time; it may wait for a password.
+	command sync.Mutex
 
 	monitor monitor
 	jobs    jobCache

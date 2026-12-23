@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import en from '../../internal/i18n/locales/en/ui.json';
 import { h, morph } from '../src/lib/dom';
 import { setCatalog } from '../src/lib/i18n';
+import type { CommandState } from '../src/lib/types';
 import type { App } from '../src/lib/view';
 import { settingsView } from '../src/views/settings';
 
@@ -172,5 +173,87 @@ describe('settings: Claude Desktop', () => {
 
   it('is not shown without a configuration', () => {
     expect(withMCP().textContent).not.toContain(en['ui.settings.mcp']);
+  });
+});
+
+/** Renders Settings for a command in the given state; the server answers with answer. */
+function withCommand(command: CommandState, answer: { status: number; body: object }) {
+  const calls: string[] = [];
+  vi.stubGlobal('fetch', (path: string, init: { method: string; body?: string }) => {
+    calls.push(`${init.method} ${path} ${init.body ?? ''}`.trim());
+    const { status, body } = answer;
+    return Promise.resolve({ ok: status < 300, status, json: () => body });
+  });
+  const root = h('div', {});
+  let reloads = 0;
+  const app = {
+    state: { is_host: false, is_client: true, lang: '', theme: 'system', version: '1', command },
+    render: () => {
+      morph(root, [h('div', {}, view.render())]);
+    },
+    fail: () => undefined,
+    reload: () => {
+      reloads++;
+      return Promise.resolve();
+    },
+  } as unknown as App;
+  const view = settingsView(app);
+  app.render();
+  const button = (text: string) =>
+    [...root.querySelectorAll('button')].find((b) => b.textContent === text);
+  const press = async (text: string) => {
+    const found = button(text);
+    if (!found) throw new Error(`no button ${text}`);
+    const before = reloads;
+    found.click();
+    await vi.waitFor(() => expect(reloads).toBe(before + 1));
+  };
+  return { root, calls, button, press };
+}
+
+describe('settings: command line', () => {
+  const path = '/usr/local/bin/boxherd';
+  const fine = { status: 200, body: {} };
+
+  it.each([
+    ['none', 'Install', 'POST /api/command {"replace":false}'],
+    ['link', 'Replace', 'POST /api/command {"replace":true}'],
+    ['installed', 'Remove', 'DELETE /api/command'],
+  ] as const)('offers, when the state is %s, to %s', async (state, label, call) => {
+    const { calls, press } = withCommand({ state, path, target: '/elsewhere' }, fine);
+    await press(label);
+    expect(calls).toEqual([call]);
+  });
+
+  it.each(['self', 'file', 'unavailable'] as const)('offers nothing when %s', (state) => {
+    const { root, button } = withCommand({ state, path }, fine);
+    for (const label of ['Install', 'Replace', 'Remove']) expect(button(label)).toBeUndefined();
+    expect(root.textContent).toContain(en['ui.settings.command']);
+  });
+
+  it('says where another link points and which command comes first', () => {
+    const { root } = withCommand(
+      { state: 'link', path, target: '/opt/x', shadow: '/h/boxherd' },
+      fine,
+    );
+    expect(root.textContent).toContain('/opt/x');
+    expect(root.textContent).toContain('/h/boxherd');
+  });
+
+  it('shows the command to run when there is no password dialog', async () => {
+    const manual = "sudo sh -c 'ln -s a b'";
+    const { root, press } = withCommand({ state: 'none', path }, { status: 200, body: { manual } });
+    await press('Install');
+    expect(root.querySelector('pre.command')?.textContent).toBe(manual);
+  });
+
+  it('says so when the password request is cancelled', async () => {
+    const { root, press, button } = withCommand(
+      { state: 'none', path },
+      { status: 400, body: { error: { code: 'elevate_cancelled' } } },
+    );
+    await press('Install');
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    expect(button('Install')).toBeDefined();
   });
 });

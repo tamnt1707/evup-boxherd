@@ -1,7 +1,7 @@
 // Command app is Boxherd for macOS: the web UI in a window of its own.
 //
-// Without arguments it opens the window. With arguments it is the boxherd
-// command, because joining a host records the path of the running binary to
+// Without arguments it opens the window. With arguments, or run through the
+// "boxherd" link that Settings installs, it is the boxherd command, because joining a host records the path of the running binary to
 // run `agent`, `service` and `job-run` later.
 package main
 
@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -24,15 +25,19 @@ import (
 )
 
 func main() {
-	if args := os.Args[1:]; !wantsWindow(args) {
+	if args := os.Args[1:]; !wantsWindow(os.Args[0], args) {
 		runCLI(args)
 	}
 	runWindow()
 }
 
-// wantsWindow reports whether args, without the program name, ask for the
-// window. Older versions of Finder pass a process serial number.
-func wantsWindow(args []string) bool {
+// wantsWindow reports whether the app was started to show its window: under its
+// own name, not the command's, and with no arguments for the command. Older
+// versions of Finder pass a process serial number.
+func wantsWindow(name string, args []string) bool {
+	if filepath.Base(name) == "boxherd" {
+		return false
+	}
 	for _, arg := range args {
 		if !strings.HasPrefix(arg, "-psn_") {
 			return false
