@@ -1,0 +1,221 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"os/user"
+	"runtime"
+	"slices"
+	"strings"
+
+	"boxherd/internal/core"
+	"boxherd/internal/host"
+	"boxherd/internal/i18n"
+)
+
+// handlerFunc returns the response body, or an error with a stable code.
+type handlerFunc func(r *http.Request) (any, error)
+
+func (s *server) api() http.Handler {
+	mux := http.NewServeMux()
+	handle := func(pattern string, f handlerFunc) {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+			data, err := f(r)
+			if err != nil {
+				e := core.AsError(err)
+				writeError(w, statusOf(e.Code), e)
+				return
+			}
+			writeJSON(w, http.StatusOK, data)
+		})
+	}
+
+	handle("GET /api/state", s.getState)
+	handle("POST /api/role", s.postRole)
+	handle("PUT /api/settings", s.putSettings)
+	handle("PUT /api/token", s.putToken)
+
+	handle("GET /api/machines", s.getMachines)
+	handle("POST /api/machines/refresh", s.postRefresh)
+	handle("PATCH /api/machines/{alias}", s.patchMachine)
+	handle("DELETE /api/machines/{alias}", s.deleteMachine)
+	handle("PUT /api/machines/{alias}/awake", s.putMachineAwake)
+	handle("POST /api/machines/{alias}/setup", s.postSetup)
+	handle("POST /api/machines/{alias}/projects", s.postProject)
+	handle("DELETE /api/machines/{alias}/projects/{name}", s.deleteProject)
+	handle("GET /api/operations/{id}", s.getOperation)
+
+	handle("POST /api/invite", s.postInvite)
+	handle("GET /api/invite", s.getInvite)
+	handle("DELETE /api/invite", s.deleteInvite)
+
+	handle("GET /api/jobs", s.getJobs)
+	handle("POST /api/jobs", s.postJob)
+	handle("GET /api/jobs/{name}", s.getJob)
+	handle("GET /api/jobs/{name}/events", s.getEvents)
+	handle("POST /api/jobs/{name}/reply", s.postReply)
+	handle("POST /api/jobs/{name}/stop", s.postStop)
+
+	handle("GET /api/client", s.getClient)
+	handle("PUT /api/client/awake", s.putClientAwake)
+	handle("POST /api/client/leave", s.postLeave)
+	handle("POST /api/join/plan", s.postJoinPlan)
+	handle("POST /api/join", s.postJoin)
+	handle("GET /api/join", s.getJoin)
+	handle("DELETE /api/join", s.deleteJoin)
+
+	handle("/api/", func(*http.Request) (any, error) { return nil, core.E("not_found") })
+	return mux
+}
+
+func statusOf(code string) int {
+	switch {
+	case code == "not_found" || strings.HasPrefix(code, "unknown_"):
+		return http.StatusNotFound
+	case code == "offline" || code == "agent_failed":
+		return http.StatusBadGateway
+	case code == "internal":
+		return http.StatusInternalServerError
+	}
+	return http.StatusBadRequest
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, e *core.Error) {
+	writeJSON(w, status, map[string]any{"error": redacted(e)})
+}
+
+// redacted copies an error without any Claude credential in it.
+func redacted(err error) *core.Error {
+	if err == nil {
+		return nil
+	}
+	e := core.AsError(err)
+	out := &core.Error{Code: e.Code, Args: map[string]string{}}
+	for k, v := range e.Args {
+		out.Args[k] = core.Redact(v)
+	}
+	return out
+}
+
+// decode reads a JSON body. Requiring the JSON content type means a foreign
+// page cannot send one without a preflight request.
+func decode(r *http.Request, v any) error {
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+		return core.E("bad_request")
+	}
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		return core.E("bad_request")
+	}
+	if _, err := d.Token(); !errors.Is(err, io.EOF) {
+		return core.E("bad_request")
+	}
+	return nil
+}
+
+var ok = map[string]bool{"ok": true}
+
+func (s *server) getCatalog(w http.ResponseWriter, r *http.Request) {
+	lang := r.PathValue("lang")
+	if !slices.Contains(i18n.Languages, lang) {
+		writeError(w, http.StatusNotFound, core.E("not_found"))
+		return
+	}
+	writeJSON(w, http.StatusOK, i18n.Catalog(lang))
+}
+
+type stateView struct {
+	Role       string `json:"role"`
+	Lang       string `json:"lang"` // "" follows the system
+	SystemLang string `json:"system_lang"`
+	Theme      string `json:"theme"`
+	HasToken   bool   `json:"has_token"`
+	Hostname   string `json:"hostname"`
+	User       string `json:"user"`
+	Platform   string `json:"platform"`
+	Version    string `json:"version"`
+	Alias      string `json:"alias"`
+	HostAddr   string `json:"host_addr"`
+}
+
+func (s *server) getState(*http.Request) (any, error) {
+	cfg := core.LoadConfig()
+	name, _ := os.Hostname()
+	v := stateView{
+		Role: cfg.Role, Lang: cfg.Lang, SystemLang: s.systemLang, Theme: theme(cfg.Theme),
+		HasToken: cfg.Role == "host" && host.Token() != "",
+		Hostname: name, Platform: runtime.GOOS, Version: core.Version,
+		Alias: cfg.Alias, HostAddr: cfg.Host,
+	}
+	if u, err := user.Current(); err == nil {
+		v.User = u.Username
+	}
+	return v, nil
+}
+
+func (s *server) postRole(r *http.Request) (any, error) {
+	var in struct {
+		Role string `json:"role"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	// The client role is taken by joining a host, so only "host" is set here.
+	if in.Role != "host" {
+		return nil, core.E("bad_request")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return ok, host.Init()
+}
+
+func (s *server) putSettings(r *http.Request) (any, error) {
+	var in struct {
+		Lang  *string `json:"lang"`
+		Theme *string `json:"theme"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if in.Lang != nil && *in.Lang != "" && !slices.Contains(i18n.Languages, *in.Lang) {
+		return nil, core.E("bad_request")
+	}
+	if in.Theme != nil && *in.Theme != theme(*in.Theme) {
+		return nil, core.E("bad_request")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cfg := core.LoadConfig()
+	if in.Lang != nil {
+		cfg.Lang = *in.Lang
+	}
+	if in.Theme != nil {
+		cfg.Theme = *in.Theme
+	}
+	return ok, cfg.Save()
+}
+
+// putToken stores or removes the shared token. No endpoint returns it.
+func (s *server) putToken(r *http.Request) (any, error) {
+	var in struct {
+		Token string `json:"token"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if _, err := s.openHost(); err != nil {
+		return nil, err
+	}
+	return ok, host.SetToken(in.Token)
+}

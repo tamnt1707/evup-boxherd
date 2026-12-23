@@ -1,0 +1,27 @@
+---
+import '@fontsource/be-vietnam-pro/400.css';
+import '@fontsource/be-vietnam-pro/500.css';
+import '@fontsource/be-vietnam-pro/600.css';
+import '@fontsource/be-vietnam-pro/700.css';
+import '../styles/tokens.css';
+import '../styles/app.css';
+---
+
+<!-- The server rewrites lang and data-theme with the saved settings. -->
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Boxherd</title>
+  </head>
+  <body>
+    <div id="app">
+      <div class="spinner" role="progressbar"></div>
+    </div>
+    <script>
+      import '../main';
+    </script>
+  </body>
+</html>

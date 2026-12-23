@@ -1,0 +1,47 @@
+import { toApiError } from './api';
+import type { Child } from './dom';
+import type { ApiError, AppState } from './types';
+
+/** What a screen can ask of the application. */
+export interface App {
+  readonly state: AppState;
+  render(): void;
+  /** Reads the app state again, for example after the role changed. */
+  reload(): Promise<void>;
+  navigate(hash: string): void;
+  /** Reports an error that affects the whole app, such as an expired session. */
+  fail(error: ApiError): void;
+}
+
+export interface View {
+  render(): Child[];
+  /** Loads or refreshes the data. Returns the delay until the next call, in ms. */
+  poll?(): Promise<number>;
+  dispose?(): void;
+}
+
+/** Tracks one user action: whether it runs and how it failed. */
+export class Action {
+  busy = false;
+  error: ApiError | undefined;
+
+  constructor(private readonly app: App) {}
+
+  async run(work: () => Promise<void>): Promise<boolean> {
+    if (this.busy) return false;
+    this.busy = true;
+    this.error = undefined;
+    this.app.render();
+    try {
+      await work();
+      return true;
+    } catch (error) {
+      this.error = toApiError(error);
+      this.app.fail(this.error);
+      return false;
+    } finally {
+      this.busy = false;
+      this.app.render();
+    }
+  }
+}

@@ -1,0 +1,243 @@
+import { h, type Child, type Props } from './dom';
+import { bytes, number, percent } from './format';
+import { errorText, t, type UiKey } from './i18n';
+import type { ApiError, AwakeMode, JobState, Machine, Metrics } from './types';
+
+export type Look = 'ready' | 'working' | 'attention' | 'offline' | 'checking' | 'removing';
+
+const ICONS: Record<Look | JobState, string> = {
+  ready: 'M3 8.5l3.2 3.2L13 5',
+  done: 'M3 8.5l3.2 3.2L13 5',
+  working: 'M5 3.5l8 4.5-8 4.5z',
+  running: 'M5 3.5l8 4.5-8 4.5z',
+  attention: 'M8 2l7 12H1zM8 6.5v3.5M8 12v.2',
+  failed: 'M4 4l8 8M12 4l-8 8',
+  lost: 'M5.5 6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.7M8 12.8v.2',
+  offline: 'M3 8h10',
+  stopped: 'M4.5 4.5h7v7h-7z',
+  checking: 'M8 3a5 5 0 1 0 5 5M8 5v3l2 1',
+  removing: 'M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5',
+};
+
+export function icon(name: keyof typeof ICONS, size = 14): HTMLElement {
+  return h(
+    'svg',
+    { viewBox: '0 0 16 16', width: size, height: size, 'aria-hidden': 'true' },
+    h('path', {
+      d: ICONS[name],
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 2,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    }),
+  );
+}
+
+/** A status is always an icon and a word, never color alone. */
+export function chip(look: Look | JobState, label: string): HTMLElement {
+  return h('span', { class: `chip ${look}` }, icon(look), label);
+}
+
+export function machineLook(machine: Machine, checked: boolean): Look {
+  if (machine.pending_removal) return 'removing';
+  if (!checked || machine.status === '') return 'checking';
+  return machine.status;
+}
+
+export const statusChip = (machine: Machine, checked: boolean): HTMLElement => {
+  const look = machineLook(machine, checked);
+  return chip(look, t(`ui.status.${look}`));
+};
+
+export const jobChip = (state: JobState): HTMLElement => chip(state, t(`ui.state.${state}`));
+
+export function notice(kind: 'info' | 'ok' | 'warn' | 'error', ...children: Child[]): HTMLElement {
+  return h(
+    'div',
+    { class: `notice ${kind}`, role: kind === 'error' ? 'alert' : 'status', 'data-key': kind },
+    ...children,
+  );
+}
+
+export const errorNotice = (error: ApiError | undefined): Child =>
+  error && notice('error', errorText(error));
+
+export const spinner = (): HTMLElement =>
+  h('div', { class: 'spinner', role: 'progressbar', 'aria-label': t('ui.app.loading') });
+
+export function button(label: Child, onclick: () => void, props: Props = {}): HTMLElement {
+  return h('button', { type: 'button', onclick, ...props }, label);
+}
+
+export function meter(label: string, value: number, text: string): HTMLElement {
+  const level = value >= 95 ? 'full' : value >= 85 ? 'high' : '';
+  return h(
+    'div',
+    { class: 'stack-xs' },
+    h('div', { class: 'meter-head' }, h('span', { class: 'muted' }, label), h('span', {}, text)),
+    h(
+      'svg',
+      {
+        class: 'meter',
+        viewBox: '0 0 100 8',
+        preserveAspectRatio: 'none',
+        role: 'meter',
+        'aria-label': label,
+        'aria-valuemin': 0,
+        'aria-valuemax': 100,
+        'aria-valuenow': Math.round(value),
+        'aria-valuetext': text,
+      },
+      h('rect', { class: level, x: 0, y: 0, width: value.toFixed(1), height: 8 }),
+    ),
+  );
+}
+
+export function meters(m: Metrics): HTMLElement {
+  const of = (used: number, total: number) =>
+    t('ui.metric.of', { used: bytes(used), total: bytes(total) });
+  return h(
+    'div',
+    { class: 'stack-sm' },
+    meter(t('ui.metric.cpu'), m.cpu_percent, `${number(m.cpu_percent)}%`),
+    meter(
+      t('ui.metric.memory'),
+      percent(m.mem_used_bytes, m.mem_total_bytes),
+      of(m.mem_used_bytes, m.mem_total_bytes),
+    ),
+    meter(
+      t('ui.metric.disk'),
+      percent(m.disk_total_bytes - m.disk_free_bytes, m.disk_total_bytes),
+      t('ui.metric.free', { free: bytes(m.disk_free_bytes) }),
+    ),
+  );
+}
+
+export function sparkline(values: number[]): Child {
+  if (values.length < 2) return null;
+  const step = 100 / (values.length - 1);
+  const points = values
+    .map((v, i) => `${(i * step).toFixed(1)},${(26 - (Math.min(v, 100) / 100) * 24).toFixed(1)}`)
+    .join(' ');
+  return h(
+    'svg',
+    {
+      class: 'spark',
+      viewBox: '0 0 100 28',
+      preserveAspectRatio: 'none',
+      role: 'img',
+      'aria-label': t('ui.metric.history'),
+    },
+    h('title', {}, t('ui.metric.history')),
+    h('polyline', { points, 'vector-effect': 'non-scaling-stroke' }),
+  );
+}
+
+export function field(label: UiKey, id: string, control: HTMLElement, hint?: UiKey): HTMLElement {
+  control.id = id;
+  if (hint) control.setAttribute('aria-describedby', `${id}-hint`);
+  return h(
+    'div',
+    { class: 'field', 'data-key': id },
+    h('label', { for: id }, t(label)),
+    control,
+    hint && h('p', { class: 'small muted', id: `${id}-hint` }, t(hint)),
+  );
+}
+
+export function select(
+  value: string,
+  options: [string, string][],
+  onchange: (value: string) => void,
+  props: Props = {},
+): HTMLElement {
+  return h(
+    'select',
+    {
+      ...props,
+      value,
+      onchange: (e: Event) => onchange((e.target as HTMLSelectElement).value),
+    },
+    options.map(([v, label]) => h('option', { value: v, 'data-key': v }, label)),
+  );
+}
+
+export function awakeSelect(
+  mode: AwakeMode,
+  onchange: (mode: AwakeMode) => void,
+  props: Props = {},
+): HTMLElement {
+  const modes: AwakeMode[] = ['off', 'jobs', 'always'];
+  return select(
+    mode,
+    modes.map((m) => [m, t(`ui.awake.${m}`)]),
+    (v) => onchange(v as AwakeMode),
+    props,
+  );
+}
+
+export const input = (value: string, oninput: (value: string) => void, props: Props = {}) =>
+  h('input', {
+    type: 'text',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    ...props,
+    value,
+    oninput: (e: Event) => oninput((e.target as HTMLInputElement).value),
+  });
+
+export const textarea = (value: string, oninput: (value: string) => void, props: Props = {}) =>
+  h('textarea', {
+    ...props,
+    value,
+    oninput: (e: Event) => oninput((e.target as HTMLTextAreaElement).value),
+  });
+
+export function form(onsubmit: () => void, ...children: Child[]): HTMLElement {
+  return h(
+    'form',
+    {
+      class: 'stack',
+      onsubmit: (e: Event) => {
+        e.preventDefault();
+        onsubmit();
+      },
+    },
+    ...children,
+  );
+}
+
+export function dialog(title: string, onclose: () => void, ...children: Child[]): HTMLElement {
+  return h(
+    'dialog',
+    {
+      'data-key': 'dialog',
+      'aria-labelledby': 'dialog-title',
+      oncancel: (e: Event) => {
+        e.preventDefault();
+        onclose();
+      },
+    },
+    h('div', { class: 'stack' }, h('h2', { id: 'dialog-title' }, title), ...children),
+  );
+}
+
+/** A yes-or-no question before something that is hard to undo. */
+export function confirmDialog(
+  question: string,
+  action: string,
+  yes: () => void,
+  no: () => void,
+): HTMLElement {
+  return dialog(
+    question,
+    no,
+    h(
+      'div',
+      { class: 'row between' },
+      button(t('ui.app.cancel'), no, { autofocus: true }),
+      button(action, yes, { class: 'danger' }),
+    ),
+  );
+}

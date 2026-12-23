@@ -1,0 +1,78 @@
+/* Every color of the interface is defined here and nowhere else. */
+:root {
+  color-scheme: light;
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --surface-2: #eef1f6;
+  --text: #171c26;
+  --muted: #4d576a;
+  --border: #d5dae3;
+  --control-border: #717b8e;
+  --accent: #2456c9;
+  --on-accent: #ffffff;
+  --ok: #12633a;
+  --ok-soft: #e0f3e8;
+  --working: #1f4cb3;
+  --working-soft: #e4ecfc;
+  --warn: #7d4b00;
+  --warn-soft: #fcefd6;
+  --danger: #a8211a;
+  --danger-soft: #fce7e5;
+  --off: #465064;
+  --off-soft: #e8ebf1;
+  --shadow: rgb(20 30 50 / 8%);
+  --backdrop: rgb(15 20 30 / 50%);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1217;
+  --surface: #181c24;
+  --surface-2: #222833;
+  --text: #e9ecf2;
+  --muted: #aab3c3;
+  --border: #333b49;
+  --control-border: #76819a;
+  --accent: #8fb2ff;
+  --on-accent: #0c1425;
+  --ok: #7bdba0;
+  --ok-soft: #143525;
+  --working: #a5c1ff;
+  --working-soft: #1c2a4a;
+  --warn: #f2bd66;
+  --warn-soft: #3a2c10;
+  --danger: #ffa29a;
+  --danger-soft: #421c1a;
+  --off: #bac2d1;
+  --off-soft: #262c38;
+  --shadow: rgb(0 0 0 / 35%);
+  --backdrop: rgb(0 0 0 / 65%);
+}
+
+/* Same values as above, applied when following the system. A test keeps them equal. */
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] {
+    color-scheme: dark;
+    --bg: #0f1217;
+    --surface: #181c24;
+    --surface-2: #222833;
+    --text: #e9ecf2;
+    --muted: #aab3c3;
+    --border: #333b49;
+    --control-border: #76819a;
+    --accent: #8fb2ff;
+    --on-accent: #0c1425;
+    --ok: #7bdba0;
+    --ok-soft: #143525;
+    --working: #a5c1ff;
+    --working-soft: #1c2a4a;
+    --warn: #f2bd66;
+    --warn-soft: #3a2c10;
+    --danger: #ffa29a;
+    --danger-soft: #421c1a;
+    --off: #bac2d1;
+    --off-soft: #262c38;
+    --shadow: rgb(0 0 0 / 35%);
+    --backdrop: rgb(0 0 0 / 65%);
+  }
+}
