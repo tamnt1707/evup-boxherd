@@ -330,6 +330,11 @@ machine**, and run `scripts/docker-client.sh join <invite>`. Remove it with
 container has no Tailscale, so the host's key is also accepted from the Docker
 network it is on; no `BOXHERD_ADDRS` is needed.
 
+## Support
+
+Boxherd is written by [TamNT](https://github.com/tamnt1707). If it is useful to
+you, you can [support it on Ko-fi](https://ko-fi.com/tamnt).
+
 ## License
 
 [Apache License 2.0](LICENSE). Copyright 2026 EvUp; see [NOTICE](NOTICE).
