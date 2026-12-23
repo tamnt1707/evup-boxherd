@@ -9,16 +9,14 @@ The spec is `HANDOFF.md`. Read this file first, then `README.md`.
 - Locales: `internal/i18n/locales/{en,vi}/{cli,ui}.json`.
 - An independent security review was run; its 11 main findings, low items and gaps were then fixed with regression tests.
 - After those fixes, the fixing agent reported `make check`, `make e2e` (Docker) and `make test-docker` passing.
-- Before the review fixes, two real Claude Code 2.1.356 turns through the job runner worked (the second remembered the first).
+- Re-checked by the coordinating session after the fixes: `make check` (lint 0 issues, 66 UI tests) and `make e2e` pass, and two real Claude Code 2.1.356 turns through the job runner work (the second remembered the first).
 
 ## Next
 
-1. Re-run `make check` and `make e2e` and confirm (a re-check was running when this was written).
-2. Repeat the two-turn real Claude test, because the job code changed after the first one.
-3. Try on real machines (HANDOFF section 12): a Mac and a Linux box over Tailscale: join, Remote Login, LaunchAgent, systemd user service, `systemd-inhibit`, `setup` with a real `claude setup-token`.
-4. Open the UI in a real browser (Safari, Firefox); the redirect-file launch is untested.
-5. CI has never run; there is no git remote.
-6. After V1: MCP server, approvals in the UI, Windows.
+1. Try on real machines (HANDOFF section 12): a Mac and a Linux box over Tailscale: join, Remote Login, LaunchAgent, systemd user service, `systemd-inhibit`, `setup` with a real `claude setup-token`.
+2. Open the UI in a real browser (Safari, Firefox); the redirect-file launch is untested.
+3. CI has never run; there is no git remote.
+4. After V1: MCP server, approvals in the UI, Windows.
 
 ## Known limits
 
