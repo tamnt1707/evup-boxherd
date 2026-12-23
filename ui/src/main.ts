@@ -1,6 +1,7 @@
 import { get, takeToken, toApiError } from './lib/api';
 import { setUpWindow } from './lib/chrome';
 import { h, morph } from './lib/dom';
+import { following } from './lib/follow';
 import { errorText, setCatalog, t, type UiKey } from './lib/i18n';
 import { closeMenu, syncMenu } from './lib/menu';
 import { applyReveal } from './lib/reveal';
@@ -210,7 +211,7 @@ let opener: HTMLElement | undefined;
 function render(): void {
   const wasOpen = Boolean(root.querySelector('dialog'));
   const focused = document.activeElement;
-  morph(root, page());
+  following(root, () => morph(root, page()));
   const dialogs = [...root.querySelectorAll('dialog')];
   for (const dialog of dialogs) {
     if (dialog.open) continue;

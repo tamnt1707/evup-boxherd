@@ -71,7 +71,7 @@ export function jobView(app: App, name: string): JobView {
         h('summary', {}, t('ui.job.activity')),
         h(
           'ul',
-          { class: 'list-plain activity' },
+          { class: 'list-plain activity', 'data-follow': `activity ${name}` },
           found.map((s) =>
             h(
               'li',
@@ -174,34 +174,39 @@ export function jobView(app: App, name: string): JobView {
             disabled: stop.busy,
           }),
         ),
+      // Stays at the bottom of the pane while the conversation scrolls.
       h(
         'section',
-        { class: 'box pad', 'data-key': 'reply' },
-        form(
-          () =>
-            void reply.run(async () => {
-              await post(`${path}/reply`, { prompt });
-              prompt = '';
-              await load();
-            }),
-          field(
-            'ui.job.reply_label',
-            'reply',
-            textarea(prompt, (v) => (prompt = v), { required: true, rows: 3 }),
-          ),
-          running && h('p', { class: 'small muted' }, t('ui.job.reply_wait')),
-          errorNotice(reply.error),
-          h(
-            'div',
-            { 'data-key': 'send' },
+        { class: 'composer', 'data-key': 'reply' },
+        h(
+          'div',
+          { class: 'box pad' },
+          form(
+            () =>
+              void reply.run(async () => {
+                await post(`${path}/reply`, { prompt });
+                prompt = '';
+                await load();
+              }),
+            field(
+              'ui.job.reply_label',
+              'reply',
+              textarea(prompt, (v) => (prompt = v), { required: true, rows: 2 }),
+            ),
+            running && h('p', { class: 'small muted' }, t('ui.job.reply_wait')),
+            errorNotice(reply.error),
             h(
-              'button',
-              {
-                type: 'submit',
-                class: 'primary',
-                disabled: running || reply.busy || !job.job,
-              },
-              t(reply.busy ? 'ui.job.sending' : 'ui.job.reply'),
+              'div',
+              { 'data-key': 'send' },
+              h(
+                'button',
+                {
+                  type: 'submit',
+                  class: 'primary',
+                  disabled: running || reply.busy || !job.job,
+                },
+                t(reply.busy ? 'ui.job.sending' : 'ui.job.reply'),
+              ),
             ),
           ),
         ),

@@ -296,7 +296,11 @@ export function jobsView(app: App, route: Route): View {
         ),
         h(
           'div',
-          { class: 'pane-detail', 'data-key': formShown() ? 'new' : `detail ${shown ?? ''}` },
+          {
+            class: formShown() ? 'pane-detail' : 'pane-detail chat',
+            'data-key': formShown() ? 'new' : `detail ${shown ?? ''}`,
+            'data-follow': !formShown() && `job ${shown ?? ''}`,
+          },
           jobs && formShown() ? newJob() : detail?.render(),
         ),
       ),

@@ -139,8 +139,11 @@ function openMenu(menu: RowMenu, x: number, y: number): void {
     if (own && own.closest('[data-menu-row]') === rowOf(menu.key)) return;
     closeMenu();
   };
+  // Only a scroll that moves the row: a conversation following its end beside
+  // the list leaves the menu alone.
   const scrolled = (event: Event) => {
-    if (!inside(event.target)) closeMenu();
+    const row = rowOf(menu.key);
+    if (event.target instanceof Node && row && event.target.contains(row)) closeMenu();
   };
   const leave = () => closeMenu();
   document.addEventListener('pointerdown', outside, true);
