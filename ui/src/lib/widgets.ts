@@ -316,18 +316,23 @@ export function dialog(title: string, onclose: () => void, ...children: Child[])
 /** A yes-or-no question before something that is hard to undo. */
 export function confirmDialog(
   question: string,
+  consequence: string,
   action: string,
   yes: () => void,
   no: () => void,
 ): HTMLElement {
-  return dialog(
+  const el = dialog(
     question,
     no,
+    h('p', { id: 'dialog-text', class: 'muted' }, consequence),
     h(
       'div',
-      { class: 'row between' },
+      { class: 'row end' },
       button(t('ui.app.cancel'), no, { autofocus: true }),
       button(action, yes, { class: 'danger' }),
     ),
   );
+  el.classList.add('alert');
+  el.setAttribute('aria-describedby', 'dialog-text');
+  return el;
 }

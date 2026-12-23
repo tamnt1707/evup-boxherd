@@ -472,6 +472,7 @@ export function machineView(app: App, name: string): View {
         confirming === 'remove' &&
           confirmDialog(
             t('ui.remove.confirm', { name }),
+            t('ui.remove.body'),
             t('ui.remove.action', { name }),
             () => leave(false),
             () => show(undefined),
@@ -479,6 +480,7 @@ export function machineView(app: App, name: string): View {
         confirming === 'forget' &&
           confirmDialog(
             t('ui.remove.forget_confirm', { name }),
+            t('ui.remove.forget_body'),
             t('ui.remove.forget_action'),
             () => leave(true),
             () => show(undefined),

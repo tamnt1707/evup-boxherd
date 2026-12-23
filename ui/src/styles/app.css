@@ -874,6 +874,15 @@ dialog {
   width: min(36rem, calc(100vw - 2rem));
 }
 
+/* A question, as a macOS alert: narrow, its buttons together at the end. */
+dialog.alert {
+  width: min(24rem, calc(100vw - 2rem));
+}
+
+.end {
+  justify-content: flex-end;
+}
+
 dialog::backdrop {
   background: var(--overlay);
 }

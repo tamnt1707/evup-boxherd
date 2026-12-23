@@ -337,6 +337,7 @@ export function connectView(app: App): View {
       confirming &&
         confirmDialog(
           t('ui.client.disconnect_confirm'),
+          t('ui.client.disconnect_effect'),
           t('ui.client.disconnect'),
           disconnect,
           () => {
