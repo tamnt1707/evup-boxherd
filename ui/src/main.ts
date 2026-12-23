@@ -91,7 +91,12 @@ function navigation(): HTMLElement {
   return h(
     'div',
     { class: 'side', 'data-key': 'side' },
-    h('span', { class: 'brand' }, mark(), t('ui.app.name')),
+    h(
+      'span',
+      { class: 'brand' },
+      h('img', { src: '/favicon.svg', alt: '', width: 20, height: 20 }),
+      t('ui.app.name'),
+    ),
     h(
       'nav',
       { class: 'nav', 'aria-label': t('ui.nav.label') },
@@ -125,16 +130,6 @@ function badge(page: string): HTMLElement | false {
     );
   }
   return false;
-}
-
-/** The E of EvUp, with its bar in the brand color. */
-function mark(): HTMLElement {
-  return h(
-    'svg',
-    { viewBox: '0 0 20 20', width: 20, height: 20, 'aria-hidden': 'true' },
-    h('rect', { class: 'mark-signal', x: 2, y: 2, width: 16, height: 3.5 }),
-    h('path', { d: 'M2 2h3.5v16H2zM2 8.25h11v3.5H2zM2 14.5h16V18H2z' }),
-  );
 }
 
 function thisMachine(role: 'host' | 'client'): string {

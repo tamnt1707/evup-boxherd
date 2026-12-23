@@ -29,8 +29,9 @@ chiếm chỗ. Cần giống một app Mac và theo design system EvUp.
   nút quay lại.
 - **Màu:** token neutral và `--signal` của `evup-boilerplate`
   (`src/styles/theme.css`), sáng, tối và theo hệ thống. Không shadow.
-- **Font:** Geist (có bộ chữ tiếng Việt), thay Be Vietnam Pro. Logo chữ E của
-  EvUp; icon app đổi theo.
+- **Font:** Geist (có bộ chữ tiếng Việt), thay Be Vietnam Pro.
+- **Logo:** giữ logo bốn ô vuông riêng của Boxherd, không dùng logo EvUp (chủ
+  dự án đổi ý sau khi xem bản đầu).
 
 ## Giữ nguyên
 

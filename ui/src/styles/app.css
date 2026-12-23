@@ -92,15 +92,6 @@ pre,
   letter-spacing: -0.02em;
 }
 
-.brand svg {
-  flex: none;
-  fill: currentColor;
-}
-
-.brand .mark-signal {
-  fill: var(--signal);
-}
-
 .nav {
   display: flex;
   flex-direction: column;
