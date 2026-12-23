@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -118,5 +120,46 @@ func TestMessageIsTranslated(t *testing.T) {
 		if got := message(i18n.New(lang), err); got != want {
 			t.Errorf("%s: message = %q, want %q", lang, got, want)
 		}
+	}
+}
+
+func TestOpenLinkOpensOnlyTheAboutLinks(t *testing.T) {
+	var opened []string
+	handle := linkHandler(func(url string) error {
+		opened = append(opened, url)
+		return nil
+	})
+	page := &application.OriginInfo{IsMainFrame: true}
+	for _, message := range []string{
+		"open:https://ko-fi.com/tamnt",
+		"open:https://ko-fi.com/tamnt/../other",
+		"open:https://ko-fi.com/tamnt?to=x",
+		"open:https://example.com",
+		"open:file:///Applications/Calculator.app",
+		"https://ko-fi.com/tamnt",
+	} {
+		handle(nil, message, page)
+	}
+	handle(nil, "open:https://github.com/tamnt1707", &application.OriginInfo{}) // a frame
+	handle(nil, "open:https://github.com/tamnt1707", nil)
+	if want := []string{"https://ko-fi.com/tamnt"}; !slices.Equal(opened, want) {
+		t.Errorf("opened %q, want %q", opened, want)
+	}
+}
+
+// The page shows the links and the app decides which it opens, so both sides
+// must list the same ones.
+func TestEveryLinkOfThePageCanBeOpened(t *testing.T) {
+	page, err := os.ReadFile("../ui/src/lib/links.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var urls []string
+	for _, m := range regexp.MustCompile(`'(https://[^']+)'`).FindAllStringSubmatch(string(page), -1) {
+		urls = append(urls, m[1])
+	}
+	slices.Sort(urls)
+	if want := slices.Sorted(slices.Values(links)); !slices.Equal(urls, want) {
+		t.Errorf("ui/src/lib/links.ts has %q, the app opens %q", urls, want)
 	}
 }

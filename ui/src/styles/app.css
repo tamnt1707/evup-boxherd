@@ -773,12 +773,6 @@ main.split > .notice {
   background: var(--success);
 }
 
-.version {
-  padding-inline: 0.875rem;
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
-}
-
 /* Grouped inset lists: hairlines between rows, inset from the leading edge. */
 .box > * + *,
 .lines > * + * {

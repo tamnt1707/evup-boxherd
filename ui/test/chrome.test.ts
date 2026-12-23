@@ -9,6 +9,15 @@ const fire = (target: string, type: string, init: MouseEventInit = {}) =>
     .querySelector(target)
     ?.dispatchEvent(new MouseEvent(type, { bubbles: true, buttons: 1, detail: 1, ...init }));
 
+/** A link with something inside it, alone in the document. */
+function link(href: string, doc: Document): HTMLAnchorElement {
+  const a = doc.createElement('a');
+  a.setAttribute('href', href);
+  a.append(doc.createElement('b'));
+  doc.body.replaceChildren(a);
+  return a;
+}
+
 /** A title, and a button with something inside it. */
 function fill(doc: Document): void {
   const title = doc.createElement('h1');
@@ -25,6 +34,11 @@ it('leaves a browser alone', () => {
   doc.querySelector('h1')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   expect(doc.documentElement.dataset.window).toBeUndefined();
   expect(sent).toEqual([]);
+  // The browser opens links by itself.
+  const a = link('https://ko-fi.com/tamnt', doc);
+  expect(a.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))).toBe(
+    true,
+  );
 });
 
 describe('the title bar strip', () => {
@@ -62,6 +76,31 @@ describe('the title bar strip', () => {
     const button = buttons === 1 ? 0 : 2;
     fire(target, 'mousedown', { clientY, buttons, button });
     fire(target, 'mousemove', { clientY, buttons });
+    expect(sent).toEqual([]);
+  });
+
+  // The webview would do nothing with target=_blank, and would put any other
+  // link in place of the app.
+  it('asks the app to open a link to the web, and stays on the page', () => {
+    const a = link('https://ko-fi.com/tamnt', document);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    a.querySelector('b')?.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(sent).toEqual(['open:https://ko-fi.com/tamnt']);
+  });
+
+  it('leaves its own links to the page', () => {
+    const a = link('#/jobs', document);
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    a.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  it.each(['contextmenu', 'dragstart'])('keeps %s from leading the window away', (type) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+    link('https://ko-fi.com/tamnt', document).dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
     expect(sent).toEqual([]);
   });
 

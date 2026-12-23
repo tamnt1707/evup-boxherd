@@ -123,10 +123,14 @@ func runWindow() {
 	}
 	// Quitting on macOS exits the process without returning from Run, so the
 	// server is stopped in OnShutdown.
-	app := application.New(application.Options{
+	var app *application.App
+	app = application.New(application.Options{
 		Name:       "Boxherd",
 		OnShutdown: server.stop,
 		Mac:        application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		RawMessageHandler: linkHandler(func(url string) error {
+			return app.Browser.OpenURL(url)
+		}),
 	})
 	menu := app.NewMenu()
 	menu.AddRole(application.AppMenu)

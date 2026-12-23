@@ -2,6 +2,7 @@ import { del, post, put } from '../lib/api';
 import { Copier } from '../lib/copy';
 import { h } from '../lib/dom';
 import { t, type UiKey } from '../lib/i18n';
+import { AUTHOR, SOURCE, SPONSOR } from '../lib/links';
 import type { CommandState, Lang, Theme } from '../lib/types';
 import { Action, type App, type View } from '../lib/view';
 import {
@@ -300,6 +301,23 @@ export function settingsView(app: App): View {
       ),
     );
 
+  const external = (href: string, text: string) =>
+    h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+
+  const about = () =>
+    group(
+      'about',
+      { title: t('ui.settings.about') },
+      row('version', h('span', {}, t('ui.settings.version')), h('span', {}, app.state.version)),
+      row('author', h('span', {}, t('ui.settings.author')), external(AUTHOR, 'TamNT')),
+      row(
+        'sponsor',
+        h('span', {}, t('ui.settings.sponsor')),
+        external(SPONSOR, t('ui.settings.kofi')),
+      ),
+      row('license', h('span', {}, t('ui.settings.license')), external(SOURCE, 'Apache 2.0')),
+    );
+
   return {
     render: () => [
       h(
@@ -312,7 +330,7 @@ export function settingsView(app: App): View {
         app.state.is_host && claude(),
         app.state.mcp && claudeDesktop(app.state.mcp),
         app.state.command && commandLine(app.state.command),
-        h('p', { class: 'version' }, t('ui.settings.about', { version: app.state.version })),
+        about(),
       ),
     ],
   };

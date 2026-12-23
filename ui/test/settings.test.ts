@@ -274,3 +274,26 @@ describe('settings: command line', () => {
     expect(button('Install')).toBeDefined();
   });
 });
+
+describe('settings: about', () => {
+  it('ends the page with the version, the author, the sponsor link and the license', () => {
+    const { root } = open(true);
+    const about = root.querySelector('.page > :last-child');
+    expect(about?.querySelector('h2')?.textContent).toBe('About');
+    expect([...(about?.querySelectorAll('.line') ?? [])].map((l) => l.textContent)).toEqual([
+      'Version1',
+      'AuthorTamNT',
+      'SponsorSupport on Ko-fi',
+      'LicenseApache 2.0',
+    ]);
+    expect([...(about?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toEqual([
+      'https://github.com/tamnt1707',
+      'https://ko-fi.com/tamnt',
+      'https://github.com/tamnt1707/evup-boxherd',
+    ]);
+    for (const a of about?.querySelectorAll('a') ?? []) {
+      expect(a.target).toBe('_blank');
+      expect(a.rel).toBe('noopener noreferrer');
+    }
+  });
+});
