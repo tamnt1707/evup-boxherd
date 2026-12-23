@@ -130,6 +130,7 @@ function navigation(): HTMLElement {
         );
       }),
     ),
+    updates.card(),
     (roles.is_host || roles.is_client) &&
       h(
         'p',

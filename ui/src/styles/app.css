@@ -133,6 +133,28 @@ pre,
   font-size: 0.6875rem;
 }
 
+/* The newer version, at the foot of the sidebar: it takes the free space above
+   it, so the line about this machine stays last. */
+.update-card {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--card);
+  font-size: 0.75rem;
+}
+
+.update-card p {
+  margin: 0;
+}
+
+.update-card + .host {
+  margin-top: 0;
+}
+
 .skip {
   position: absolute;
   left: -999rem;

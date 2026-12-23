@@ -26,6 +26,7 @@
   "ui.nav.both_machine": "Máy này là máy chủ và máy khách",
   "ui.nav.running": "{count} đang chạy",
   "ui.nav.welcome": "Bắt đầu",
+  "ui.nav.update_details": "Xem trong Cài đặt",
   "ui.nav.update": "Có bản cập nhật",
   "ui.err.generic": "Đã có lỗi xảy ra ({code}).",
   "ui.err.server_gone": "Không liên lạc được với Boxherd. \"boxherd ui\" có còn đang chạy không?",

@@ -26,6 +26,7 @@
   "ui.nav.both_machine": "This machine is host and client",
   "ui.nav.running": "{count} running",
   "ui.nav.welcome": "Get started",
+  "ui.nav.update_details": "See in Settings",
   "ui.nav.update": "Update available",
   "ui.err.generic": "Something went wrong ({code}).",
   "ui.err.server_gone": "Cannot reach Boxherd. Is \"boxherd ui\" still running?",

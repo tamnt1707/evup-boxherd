@@ -76,6 +76,27 @@ export class Updates {
     return t(state.check_error ? 'ui.settings.update_unknown' : 'ui.settings.update_current');
   }
 
+  /** The notice at the foot of the sidebar, while a newer version waits. */
+  card(): Child {
+    const state = this.state;
+    const version = state?.available;
+    if (!state || !version) return false;
+    const stuck = state.blocked ?? state.error ?? this.action.error;
+    return h(
+      'div',
+      { class: 'update-card', 'data-key': 'update-card' },
+      h('p', { role: 'status' }, t('ui.settings.update_available', { version })),
+      stuck
+        ? h('a', { href: '#/settings' }, t('ui.nav.update_details'))
+        : state.stage
+          ? h('p', {}, t(`ui.settings.update_${state.stage}`))
+          : button(t('ui.settings.update_action'), () => this.install(), {
+              class: 'primary',
+              disabled: this.action.busy,
+            }),
+    );
+  }
+
   /** The group in Settings. */
   render(): Child {
     const state = this.state;

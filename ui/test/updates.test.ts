@@ -81,3 +81,32 @@ describe('software update', () => {
     await vi.waitFor(() => expect(calls).toContain('PUT /api/settings {"auto_update":false}'));
   });
 });
+
+describe('the notice in the sidebar', () => {
+  async function card(state: Partial<UpdateState>) {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve({ ok: true, status: 200, json: () => ({ ...base, ...state }) }),
+    );
+    const root = h('div', {});
+    const app = {
+      render: () => morph(root, [h('div', {}, updates.card())]),
+      fail: () => undefined,
+    } as unknown as App;
+    const updates: Updates = new Updates(app);
+    await updates.check();
+    return root;
+  }
+
+  it('shows only while a newer version waits, with a button to install it', async () => {
+    expect((await card({})).textContent).toBe('');
+    const root = await card({ available: '1.1.0' });
+    expect(root.textContent).toContain('Version 1.1.0 is available');
+    expect(root.querySelector('button')?.textContent).toBe('Update');
+  });
+
+  it('sends the person to Settings when it cannot install', async () => {
+    const root = await card({ available: '1.1.0', blocked: { code: 'update_read_only' } });
+    expect(root.querySelector('button')).toBeNull();
+    expect(root.querySelector('a')?.getAttribute('href')).toBe('#/settings');
+  });
+});
